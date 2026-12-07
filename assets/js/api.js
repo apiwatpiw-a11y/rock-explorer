@@ -6,7 +6,14 @@
 var RockAPI = (function () {
   'use strict';
   var cfg = window.ROCK_CONFIG || {};
-  var REMOTE = !!(cfg.API_URL && /^https:\/\//.test(cfg.API_URL));
+  var RAW = String(cfg.API_URL || '').trim();
+  var REMOTE = /^https:\/\/script\.google(usercontent)?\.com\/.+\/exec(\?.*)?$/.test(RAW);
+  var PROBLEM = '';
+  if (!window.ROCK_CONFIG) PROBLEM = 'โหลดไฟล์ assets/js/config.js ไม่ได้';
+  else if (!RAW) PROBLEM = 'ยังไม่ได้ใส่ API_URL ในไฟล์ assets/js/config.js';
+  else if (/\/dev(\?.*)?$/.test(RAW)) PROBLEM = 'API_URL เป็นลิงก์ทดสอบ (/dev) ต้องใช้ลิงก์ที่ลงท้ายด้วย /exec';
+  else if (!REMOTE) PROBLEM = 'API_URL ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com/macros/s/ และลงท้ายด้วย /exec';
+  if (REMOTE) cfg.API_URL = RAW;
   var DEMO_KEY = 'rockexplorer.demo.v1';
   var SESSION_KEY = 'rockexplorer.session.v1';
   var mem = {};
@@ -64,6 +71,13 @@ var RockAPI = (function () {
     var C = window.ROCK_DEFAULT_CONTENT;
     var preKey = C.pretest.questions.map(function (q) { return q.answer; });
     var postKey = C.posttest.questions.map(function (q) { return q.answer; });
+    // ข้อหินปริศนาสุ่มต่อท้าย: เปิดแบบทดสอบก่อนเพื่อให้ระบบสุ่มชุดข้อสอบ แล้วตอบตัวเลือกแรก
+    function withLab(c, tok, kind, ans) {
+      var t = c.handle('getTest', { kind: kind }, tok);
+      var n = t.ok ? (t.data.practical || 0) : 0;
+      for (var i = 0; i < n; i++) ans.push(0);
+      return ans;
+    }
     function answers(key, nRight) { return key.map(function (a, i) { return i < nRight ? a : (a + 1) % 4; }); }
     var samples = [
       { id: 'demo01', name: 'นักเรียนตัวอย่าง ก', room: '4/1', no: '1', pre: 8, post: 17, ws: true, survey: [5, 4, 5, 4, 5] },
@@ -72,12 +86,12 @@ var RockAPI = (function () {
     ];
     samples.forEach(function (s) {
       var tok = c.handle('register', { id: s.id, name: s.name, room: s.room, no: s.no, password: '1234', classCode: C.settings.classCode }).data.token;
-      c.handle('submitTest', { kind: 'pre', answers: answers(preKey, s.pre) }, tok);
+      c.handle('submitTest', { kind: 'pre', answers: withLab(c, tok, 'pre', answers(preKey, s.pre)) }, tok);
       RockCore.LESSON_TYPES.forEach(function (t) { RockCore.LESSON_TABS.forEach(function (tab) { c.handle('saveProgress', { lesson: { type: t, tab: tab } }, tok); }); });
       ['granite', 'sandstone', 'marble'].forEach(function (r) { c.handle('saveProgress', { ar: r }, tok); });
       var ws = { rows: { A: { obs: 'เห็นเม็ดผลึกชัด มีสีชมพู ขาว ดำ', type: 'igneous', reason: 'ผลึกหยาบ แสดงว่าเย็นตัวช้าใต้ผิวโลก' }, B: { obs: 'เป็นชั้น ๆ มีเม็ดทราย', type: 'sedimentary', reason: 'เห็นการเรียงชั้นและเม็ดตะกอน' }, C: { obs: 'มีแถบสีอ่อนสลับเข้ม', type: s.id === 'demo02' ? 'igneous' : 'metamorphic', reason: 'แร่เรียงตัวเป็นแนวขนาน' } }, questions: { q1: 'หินอ่อน เพราะขัดเงาได้สวยและมีลวดลาย' } };
       c.handle('saveWorksheet', { answers: ws, submit: s.ws }, tok);
-      if (s.post != null) c.handle('submitTest', { kind: 'post', answers: answers(postKey, s.post) }, tok);
+      if (s.post != null) c.handle('submitTest', { kind: 'post', answers: withLab(c, tok, 'post', answers(postKey, s.post)) }, tok);
       if (s.survey) c.handle('submitSurvey', { ratings: s.survey, comment: 'ชอบการหมุนดูหิน 3 มิติ' }, tok);
     });
   }
@@ -115,6 +129,8 @@ var RockAPI = (function () {
 
   return {
     remote: REMOTE,
+    configProblem: PROBLEM,
+    apiUrl: RAW,
     call: call,
     session: function () { return session; },
     setSession: setSession,

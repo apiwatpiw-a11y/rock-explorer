@@ -179,7 +179,7 @@
         (isTeacher() ? '<a href="#/admin">' + ic('gear') + 'จัดการบทเรียน</a>' : '<a href="#/results">' + ic('chart') + 'ผลการเรียน</a>') +
         '<button type="button" data-act="logout">' + ic('logout') + 'ออกจากระบบ</button></div></div>';
     }
-    var demo = API.remote ? '' : '<div class="demobar"><div class="in gutter"><span><b>โหมดทดลอง</b> ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น</span>' +
+    var demo = API.remote ? '' : '<div class="demobar"><div class="in gutter"><span><b>โหมดทดลอง</b> ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น · <span class="why">' + esc(API.configProblem) + '</span></span>' +
       '<span>บัญชีครู <code>teacher</code> รหัส <code>teacher1234</code></span><span>รหัสชั้นเรียน <code>' + esc(API.demoClassCode() || 'ไม่ต้องใช้') + '</code></span>' +
       '<button type="button" data-act="resetdemo">ล้างข้อมูลทดลอง</button></div></div>';
     return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="#/" aria-label="ROCK EXPLORER หน้าแรก">' + LOGO +
@@ -375,6 +375,9 @@
       '<div class="qhead"><span>ข้อ ' + (T.idx + 1) + ' &nbsp;จาก ' + n + '</span>' + (T.kind === 'post' && T.attempts ? '<span class="tag wait">ครั้งที่ ' + (T.attempts + 1) + ' จาก ' + T.maxAttempts + '</span>' : '') + '</div>' +
       '<div class="prog"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + answered + '" aria-label="ตอบแล้ว"><i style="width:' + Math.max(4, answered / n * 100) + '%"></i></div><span class="tnum">' + answered + '/' + n + '</span></div>' +
       (q.image ? '<img src="' + esc(q.image) + '" alt="" style="max-height:260px;object-fit:contain;border-radius:12px">' : '') +
+      (q.practical ? '<div class="labtag">' + ic('cube') + 'ข้อสอบปฏิบัติ: ระบุหินปริศนา · ลากเพื่อหมุน ถ่างนิ้วหรือเลื่อนลูกกลิ้งเพื่อซูม</div>' +
+        '<section class="stage lab" aria-label="โมเดลหินปริศนา 3 มิติ"><model-viewer id="labmv" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" shadow-intensity="0.9" shadow-softness="0.9" exposure="1.05" environment-image="neutral" camera-orbit="20deg 65deg auto" interaction-prompt="none" alt="โมเดลหินปริศนา"><span slot="progress-bar"></span></model-viewer>' +
+        '<div class="state" id="labstate"><div><div class="spin"></div><span>กำลังโหลดหินปริศนา…</span></div></div></section>' : '') +
       '<h2 class="qtext" id="qtext">' + esc(q.q) + '</h2>' +
       '<fieldset style="border:0;margin:0;padding:0"><legend class="sr">ตัวเลือกข้อ ' + (T.idx + 1) + '</legend><div class="opts">' + opts + '</div></fieldset>' +
       '<div class="qnav"><div class="l"><button class="btn ghost" type="button" data-act="pause">' + ic('bookmark') + 'บันทึกและพักไว้</button>' +
@@ -389,6 +392,23 @@
       (answered === n ? '<button class="btn" type="button" data-act="submittest">ส่งคำตอบ ' + ic('send') + '</button>' : '') + '</section>' +
       '<figure class="card photo" style="margin:0"><img src="assets/img/quiz-rocks.jpg" alt="หินแกรนิต หินทราย และหินอ่อน" loading="lazy"><p>สังเกต คิด และเลือกคำตอบ</p></figure></div>';
     return '<div class="qwrap">' + card + side + '</div>';
+  }
+  /* โหลดโมเดลหินปริศนาในข้อสอบปฏิบัติ */
+  function bindLab() {
+    var mv = $('#labmv'), T = S.test; if (!mv || !T) return;
+    var q = T.questions[T.idx], r = q && rockById(q.model);
+    var st = function (html) { var s = $('#labstate'); if (!s) return; if (!html) { s.hidden = true; return; } s.hidden = false; s.innerHTML = '<div>' + html + '</div>'; };
+    if (!r) { st('<b>ไม่พบข้อมูลหินปริศนาข้อนี้</b><span>แจ้งครูผู้สอน</span>'); return; }
+    var go = function () {
+      modelSrc(r).then(function (u) {
+        if (!document.body.contains(mv)) return;
+        mv.addEventListener('load', function () { st(null); }, { once: true });
+        mv.addEventListener('error', function () { st('<b>โหลดโมเดลไม่สำเร็จ</b><span>ตรวจสอบอินเทอร์เน็ต แล้วกดข้อนี้อีกครั้ง</span>'); }, { once: true });
+        mv.src = u;
+      }, function () { st('<b>โหลดโมเดลไม่สำเร็จ</b><span>ตรวจสอบอินเทอร์เน็ต แล้วกดข้อนี้อีกครั้ง</span>'); });
+    };
+    if (window.customElements && customElements.get('model-viewer')) go();
+    else if (window.customElements) customElements.whenDefined('model-viewer').then(function () { if (document.body.contains(mv)) go(); });
   }
   function testDone(kind, T) {
     var a = T.last;
@@ -604,7 +624,7 @@
       '<div class="arbottom"><div class="thumbs" role="list" aria-label="ตัวอย่างหิน">' + thumbs + '</div>' +
       '<div class="tools"><button type="button" data-act="arspin" aria-pressed="' + S.ar.spin + '">' + ic('rotate') + 'หมุน</button><button type="button" data-act="arzoom">' + ic('zoom') + 'ขยาย</button>' +
       '<button type="button" data-act="arpins" aria-pressed="' + S.ar.pins + '">' + ic('crosshair') + 'จุดสังเกต</button><button type="button" data-act="arreset">' + ic('home') + 'คืนมุมมอง</button></div></div></section>';
-    var side = '<aside class="card arside"><h2>วางหินในโลกจริง</h2><div class="arprev"><img src="assets/img/ar-table.jpg" alt="ตัวอย่างหินแกรนิตเสมือนวางบนโต๊ะ"><span>ตัวอย่างมุมมอง AR</span></div>' +
+    var side = '<aside class="card arside"><h2>วางหินในโลกจริง</h2>' + inAppNote() + '<div class="arprev"><img src="assets/img/ar-table.jpg" alt="ตัวอย่างหินแกรนิตเสมือนวางบนโต๊ะ"><span>ตัวอย่างมุมมอง AR</span></div>' +
       '<button class="btn lg" type="button" data-act="arcam">' + ic('camera') + 'เปิดกล้องเพื่อดู AR</button>' +
       '<div class="arsteps"><div><span class="n">1</span>' + ic('cube') + 'เลือกตัวอย่างหิน</div><div><span class="n">2</span>' + ic('scan') + 'สแกนพื้นราบ</div><div><span class="n">3</span>' + ic('orbit') + 'วางและเดินดูรอบด้าน</div></div>' +
       '<div class="arhelp">' + ic('help') + '<span><b>อุปกรณ์ไม่รองรับ AR?</b> หมุนดูโมเดล 3 มิติได้</span></div></aside>';
@@ -690,14 +710,20 @@
   }
   function arCamera() {
     var mv = $('#mv');
-    if (mv && mv.canActivateAR) { try { mv.activateAR(); return; } catch (e) { /* แสดงคำแนะนำ */ } }
+    if (mv && mv.canActivateAR && !inAppName()) { try { mv.activateAR(); return; } catch (e) { /* แสดงคำแนะนำ */ } }
     var inFrame = false; try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
     var link = location.href.split('#')[0] + '#/ar/' + S.ar.rock;
     var qr = '';
     if (!inFrame && /^https?:/.test(location.protocol) && typeof window.qrcode === 'function') {
       try { var q = window.qrcode(0, 'M'); q.addData(link); q.make(); qr = '<div class="qr" style="justify-self:center">' + q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) + '</div>'; } catch (e) { qr = ''; }
     }
-    modal('<h2>เปิด AR บนโทรศัพท์มือถือ</h2><p>อุปกรณ์นี้ยังเปิดกล้อง AR ไม่ได้ ใช้การหมุนดูโมเดล 3 มิติแทนได้ หรือเปิดหน้านี้บนมือถือ Android ที่รองรับ ARCore (Chrome) หรือ iPhone/iPad (Safari)</p>' +
+    var app = inAppName(), dev = deviceKind();
+    var why = app ? 'หน้านี้เปิดอยู่ในแอป ' + app + ' ซึ่งเปิดกล้อง AR ไม่ได้ กดเมนู ⋯ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” (Android ใช้ Chrome · iPhone ใช้ Safari)'
+      : dev === 'desktop' ? 'คอมพิวเตอร์เปิดกล้อง AR ไม่ได้ ใช้การหมุนดูโมเดล 3 มิติแทนได้ หรือสแกน QR เพื่อเปิดบนมือถือ'
+      : (mv && !mv.loaded) ? 'โมเดลยังโหลดไม่เสร็จ รอให้หินแสดงบนจอก่อน แล้วกดปุ่มอีกครั้ง'
+      : dev === 'android' ? 'เครื่องนี้ยังเปิด AR ไม่ได้ ตรวจว่าใช้ Chrome และติดตั้ง/อัปเดตแอป “Google Play Services for AR” จาก Play Store แล้ว (บางรุ่นไม่รองรับ ARCore)'
+      : 'เครื่องนี้ยังเปิด AR ไม่ได้ ตรวจว่าเปิดด้วย Safari หรือ Chrome บน iOS 13 ขึ้นไป และไม่ได้เปิดผ่านแอปอื่น';
+    modal('<h2>เปิด AR บนโทรศัพท์มือถือ</h2><p>' + esc(why) + '</p>' +
       (qr ? qr + '<p style="text-align:center">สแกน QR เพื่อเปิด' + esc((rockById(S.ar.rock) || {}).th || '') + 'บนมือถือ แล้วกดปุ่ม “เปิดกล้องเพื่อดู AR”</p>' : '') +
       '<ol style="margin:0;padding-left:22px;display:grid;gap:6px"><li>เลือกตัวอย่างหิน แล้วกด “เปิดกล้องเพื่อดู AR”</li><li>ส่องกล้องไปที่พื้นหรือโต๊ะ แล้วขยับมือถือช้า ๆ ให้ระบบสแกนพื้นราบ</li><li>แตะเพื่อวางหิน แล้วเดินดูรอบด้าน ขนาดหินในจอเท่ากับขนาดจริงโดยประมาณ</li></ol>' +
       '<div class="actions"><button class="btn" data-close>เข้าใจแล้ว</button></div>');
@@ -780,7 +806,11 @@
     rd.onload = function () {
       var b64 = String(rd.result).split(',')[1] || '';
       wsLocal();
-      API.call('uploadWorksheetFile', { name: file.name, mime: mime, data: b64 }).then(function (d) { setMe(d); toast('แนบไฟล์ ' + file.name + ' แล้ว'); render(); }, function (e) { toast(e.message, true); render(); });
+      var typed = wsCollect();
+      API.call('uploadWorksheetFile', { name: file.name, mime: mime, data: b64 }).then(function () {
+        /* บันทึกคำตอบที่พิมพ์ไว้พร้อมกัน ไม่ให้หายเมื่อหน้าโหลดข้อมูลใหม่ */
+        return API.call('saveWorksheet', { answers: typed, submit: false });
+      }).then(function (d) { setMe(d); API.store.del('rockexplorer.ws.' + S.user.id); toast('แนบไฟล์ ' + file.name + ' แล้ว'); render(); }, function (e) { toast(e.message, true); render(); });
     };
     rd.onerror = function () { toast('อ่านไฟล์ไม่สำเร็จ', true); };
     rd.readAsDataURL(file);
@@ -821,10 +851,10 @@
       var list = (showAll ? items : (wrong.length ? wrong : items.slice(0, 3)));
       acc = '<div class="acc">' + list.map(function (it, k) {
         var ok = it.chosen === it.answer;
-        return '<details' + (k === 0 ? ' open' : '') + '><summary><span>' + it.no + '. ' + esc(it.q) + '</span>' + ic('chevdown', 'ic chev') + '</summary><div class="ans">' +
+        return '<details' + (k === 0 ? ' open' : '') + '><summary><span>' + it.no + '. ' + (it.practical ? '<span class="tag">หินปริศนา</span> ' : '') + esc(it.q) + '</span>' + ic('chevdown', 'ic chev') + '</summary><div class="ans">' +
           (ok ? '' : '<div class="row no">' + '<span class="mark no">' + ic('close', '') + '</span>คำตอบของคุณ: ' + esc(TH[it.chosen] + '. ' + it.choices[it.chosen]) + '</div>') +
           '<div class="row ok"><span class="mark ok">' + ic('check', '') + '</span>คำตอบ: ' + esc(TH[it.answer] + '. ' + it.choices[it.answer]) + '</div>' +
-          (it.explain ? '<p class="ex">' + esc(it.explain) + '</p>' : '') + '</div></details>';
+          (it.explain ? '<p class="ex">' + esc(it.explain) + '</p>' : '') + (it.practical && it.rock ? '<a class="btn ghost sm" href="#/ar/' + esc(it.rock) + '">' + ic('cube') + 'เปิดดูหินก้อนนี้ในห้องสำรวจ</a>' : '') + '</div></details>';
       }).join('') + '</div>';
       if (!wrong.length && !showAll) acc = '<p class="ok-msg">ตอบถูกทุกข้อ ยอดเยี่ยม</p>' + acc;
     }
@@ -845,9 +875,10 @@
       return { cat: x[0], type: x[1], score: bt.score, total: bt.total, pct: bt.total ? bt.score / bt.total : 1 };
     }).sort(function (a, b) { return a.pct - b.pct; });
     var label = { igneous: ['การเกิดหินอัคนี', 'origin'], sedimentary: ['ลักษณะหินตะกอน', 'texture'], metamorphic: ['เนื้อหินแปร', 'texture'] };
+    var lab = (post.byTopic || {}).lab;
     return topics.map(function (t) {
       return '<a href="#/lesson/' + t.type + '/' + label[t.type][1] + '"><img src="' + esc(L[t.type].thumb) + '" alt=""><span>' + label[t.type][0] + '<small>' + TYPE_TH[t.type] + ' ตอบถูก ' + t.score + '/' + t.total + ' ข้อ</small></span>' + ic('arrow') + '</a>';
-    }).join('');
+    }).join('') + (lab ? '<a href="#/ar"><img src="assets/img/ar-table.jpg" alt=""><span>ฝึกระบุหินในห้องสำรวจ<small>หินปริศนา ตอบถูก ' + lab.score + '/' + lab.total + ' ข้อ</small></span>' + ic('arrow') + '</a>' : '');
   }
 
   /* =====================================================================
@@ -929,8 +960,8 @@
     switch (parts[0]) {
       case '': case 'home': html = viewHome(); break;
       case 'login': html = viewLogin(); after = bindLogin; break;
-      case 'pretest': html = viewTest('pre'); break;
-      case 'posttest': html = viewTest('post'); break;
+      case 'pretest': html = viewTest('pre'); after = bindLab; break;
+      case 'posttest': html = viewTest('post'); after = bindLab; break;
       case 'lessons': html = viewLessons(); break;
       case 'lesson': html = viewLesson(parts[1], parts[2] || 'origin'); after = function () { fitFigures(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFigures); var l = C().lessons[parts[1]]; if (l) markLesson(parts[1], l.tabs[parts[2]] ? parts[2] : 'origin'); }; break;
       case 'ar': html = viewAR(parts[1]); after = bindAR; break;
@@ -1050,6 +1081,33 @@
   /* ---------- เริ่มต้น ---------- */
   function loadContent() {
     return API.call('publicContent', {}).then(function (c) { S.content = c; return c; });
+  }
+  /* ---------- เบราว์เซอร์ในแอป (LINE, Facebook ฯลฯ) เปิดกล้อง AR ไม่ได้ ---------- */
+  function inAppName() {
+    var ua = navigator.userAgent || '';
+    if (/\bLine\//i.test(ua)) return 'LINE';
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(ua)) return 'Facebook';
+    if (/Instagram/i.test(ua)) return 'Instagram';
+    if (/TikTok|musical_ly|Bytedance/i.test(ua)) return 'TikTok';
+    return '';
+  }
+  function deviceKind() {
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'desktop';
+  }
+  // LINE เปิดลิงก์ในเบราว์เซอร์ของเครื่องเมื่อมีพารามิเตอร์ openExternalBrowser=1
+  (function () {
+    try {
+      if (inAppName() === 'LINE' && !/[?&]openExternalBrowser=1/.test(location.search)) {
+        location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'openExternalBrowser=1' + location.hash);
+      }
+    } catch (e) { /* ข้าม */ }
+  })();
+  function inAppNote() {
+    var app = inAppName(); if (!app) return '';
+    return '<div class="inapp">' + ic('help') + '<span><b>เปิดอยู่ในแอป ' + app + '</b> กล้อง AR ใช้ไม่ได้ในแอปนี้ กดเมนู ⋯ แล้วเลือก “เปิดในเบราว์เซอร์” (Chrome หรือ Safari) ส่วนการหมุนดูโมเดล 3 มิติยังใช้ได้ตามปกติ</span></div>';
   }
   function boot() {
     $('#app').innerHTML = '<div class="loading"><div class="spin"></div></div>';

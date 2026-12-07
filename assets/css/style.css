@@ -90,6 +90,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .demobar { background: var(--sand-50); border-bottom: 1px solid #F0DDB6; color: var(--sand-ink); font-size: .9rem; }
 .demobar .in { max-width: 1440px; margin: 0 auto; padding-block: 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .demobar b { color: #6E470C; }
+.demobar .why { color: #9A3412; font-weight: 600; }
 .demobar code { font-family: inherit; font-weight: 700; background: #fff; border: 1px solid #F0DDB6; border-radius: 6px; padding: 0 6px; }
 .demobar button { margin-left: auto; border: 1px solid #E5C68B; background: #fff; color: var(--sand-ink); border-radius: 8px; padding: 2px 10px; min-height: 32px; }
 
@@ -681,3 +682,13 @@ select.field { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg
   .observe { align-items: flex-start; }
   .observe b { white-space: normal; }
 }
+
+/* ข้อสอบปฏิบัติ: หินปริศนา */
+.labtag { display: inline-flex; align-items: center; gap: 8px; justify-self: start; background: var(--tint, #EEF5F3); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: .95rem; font-weight: 600; }
+.labtag .ic { width: 18px; height: 18px; }
+.stage.lab { height: clamp(260px, 42vh, 380px); box-shadow: none; border: 1px solid var(--line); }
+.stage.lab model-viewer { position: absolute; inset: 0; height: 100%; }
+.stage.lab::after { bottom: 10%; height: 60px; }
+/* แจ้งเตือนเมื่อเปิดในแอป LINE/Facebook */
+.inapp { display: flex; gap: 12px; align-items: flex-start; background: #FFF4E5; border: 1px solid #F3C98B; color: #7A4A0E; border-radius: 14px; padding: 12px 16px; font-size: .98rem; }
+.inapp b { color: #5C3608; }

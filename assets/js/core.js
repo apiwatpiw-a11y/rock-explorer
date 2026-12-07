@@ -64,7 +64,7 @@ var RockCore = (function () {
     users: { key: 'id', cols: ['id', 'role', 'name', 'room', 'no', 'salt', 'hash', 'createdAt', 'lastLogin'], json: [] },
     sessions: { key: 'token', cols: ['token', 'userId', 'expires'], json: [] },
     progress: { key: 'userId', cols: ['userId', 'steps', 'lessons', 'ar', 'drafts', 'lastRoute', 'updatedAt'], json: ['steps', 'lessons', 'ar', 'drafts'] },
-    attempts: { key: 'id', cols: ['id', 'userId', 'kind', 'n', 'score', 'total', 'percent', 'byTopic', 'answers', 'submittedAt'], json: ['byTopic', 'answers'] },
+    attempts: { key: 'id', cols: ['id', 'userId', 'kind', 'n', 'score', 'total', 'percent', 'byTopic', 'answers', 'submittedAt', 'paper'], json: ['byTopic', 'answers', 'paper'] },
     worksheets: { key: 'userId', cols: ['userId', 'status', 'answers', 'autoCheck', 'fileId', 'fileName', 'fileUrl', 'submittedAt', 'updatedAt', 'score', 'feedback', 'reviewedAt'], json: ['answers', 'autoCheck'] },
     surveys: { key: 'userId', cols: ['userId', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'ratings', 'comment', 'submittedAt'], json: ['ratings'] },
     content: { key: 'key', cols: ['key', 'value', 'updatedAt'], json: ['value'] }
@@ -111,6 +111,50 @@ var RockCore = (function () {
     function sanitizeQuestions(qs) {
       return qs.map(function (q) {
         return { id: q.id, topic: q.topic, q: q.q, choices: q.choices, image: q.image || '' };
+      });
+    }
+
+    /* ---------- ข้อสอบปฏิบัติ: หินปริศนา (สุ่มจากห้องสำรวจหิน) ---------- */
+    var LAB_MAX = 10;
+    function rockPool() {
+      return (content('rocks') || []).filter(function (r) { return r && r.id && r.th && r.model !== 'none'; });
+    }
+    function practicalCount(kind) {
+      var t = content(kind === 'post' ? 'posttest' : 'pretest') || {};
+      var n = Math.max(0, Math.min(LAB_MAX, Math.floor(Number(t.practical) || 0)));
+      var pool = rockPool();
+      return pool.length >= 4 ? Math.min(n, pool.length) : 0;
+    }
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    // สุ่มหินปริศนา: ครบทุกกลุ่มก่อน แล้วสุ่มที่เหลือ ตัวเลือกลวงมาจากกลุ่มเดียวกัน 2 ก้อน และกลุ่มอื่น 1 ก้อน
+    function makePaper(count) {
+      var pool = rockPool(), cats = ['ign', 'sed', 'met'], picked = [], used = {};
+      shuffle(cats).forEach(function (c) {
+        if (picked.length >= count) return;
+        var list = shuffle(pool.filter(function (r) { return r.cat === c && !used[r.id]; }));
+        if (list.length) { picked.push(list[0]); used[list[0].id] = true; }
+      });
+      shuffle(pool.filter(function (r) { return !used[r.id]; })).forEach(function (r) {
+        if (picked.length < count) { picked.push(r); used[r.id] = true; }
+      });
+      return shuffle(picked).map(function (r) {
+        var same = shuffle(pool.filter(function (x) { return x.id !== r.id && x.cat === r.cat; }));
+        var other = shuffle(pool.filter(function (x) { return x.cat !== r.cat; }));
+        var lure = same.slice(0, 2).concat(other.slice(0, 1));
+        shuffle(pool.filter(function (x) { return x.id !== r.id && lure.indexOf(x) < 0; })).forEach(function (x) { if (lure.length < 3) lure.push(x); });
+        var choices = shuffle([r].concat(lure)).map(function (x) { return x.id; });
+        return { rock: r.id, choices: choices, answer: choices.indexOf(r.id) };
+      });
+    }
+    function rockMap() { var m = {}; (content('rocks') || []).forEach(function (r) { m[r.id] = r; }); return m; }
+    function rockName(m, id) { return (m[id] && m[id].th) || id; }
+    function paperQuestions(paper) {
+      var m = rockMap();
+      return (paper || []).map(function (p, i) {
+        return { id: 'lab' + (i + 1), topic: 'lab', practical: true, model: p.rock, q: 'หินปริศนาก้อนที่ ' + (i + 1) + ' คือหินชนิดใด หมุนและซูมสังเกตเนื้อหินก่อนตอบ', choices: p.choices.map(function (id) { return rockName(m, id); }), image: '' };
       });
     }
 
@@ -224,10 +268,11 @@ var RockCore = (function () {
     }
 
     /* ---------- แบบทดสอบ ---------- */
-    function gradeTest(kind, answers) {
+    function gradeTest(kind, answers, paper) {
       var qs = questions(kind);
-      if (!qs.length) fail('ยังไม่มีข้อสอบในระบบ');
-      if (!answers || answers.length !== qs.length) fail('กรุณาตอบให้ครบทุกข้อก่อนส่ง');
+      paper = paper || [];
+      if (!qs.length && !paper.length) fail('ยังไม่มีข้อสอบในระบบ');
+      if (!answers || answers.length !== qs.length + paper.length) fail('กรุณาตอบให้ครบทุกข้อก่อนส่ง');
       var score = 0, byTopic = {}, results = [];
       qs.forEach(function (q, i) {
         var a = answers[i];
@@ -240,7 +285,18 @@ var RockCore = (function () {
         byTopic[t].total++; if (ok) byTopic[t].score++;
         results.push({ id: q.id, chosen: a, answer: Number(q.answer), correct: ok });
       });
-      return { score: score, total: qs.length, percent: Math.round(score * 1000 / qs.length) / 10, byTopic: byTopic, results: results };
+      paper.forEach(function (p, k) {
+        var i = qs.length + k, a = answers[i];
+        if (a === null || a === undefined || a === '' || isNaN(Number(a))) fail('ยังไม่ได้ตอบข้อ ' + (i + 1));
+        a = Number(a);
+        var ok = a === Number(p.answer);
+        if (ok) score++;
+        byTopic.lab = byTopic.lab || { score: 0, total: 0 };
+        byTopic.lab.total++; if (ok) byTopic.lab.score++;
+        results.push({ id: 'lab' + (k + 1), chosen: a, answer: Number(p.answer), correct: ok });
+      });
+      var total = qs.length + paper.length;
+      return { score: score, total: total, percent: Math.round(score * 1000 / total) / 10, byTopic: byTopic, results: results };
     }
 
     /* ---------- ตัวจัดการคำสั่ง ---------- */
@@ -253,7 +309,7 @@ var RockCore = (function () {
       return {
         settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!st.classCode, arNote: st.arNote, contact: st.contact },
         lessons: content('lessons'), rocks: content('rocks'), worksheet: content('worksheet'), survey: content('survey'),
-        counts: { pre: questions('pre').length, post: questions('post').length }
+        counts: { pre: questions('pre').length + practicalCount('pre'), post: questions('post').length + practicalCount('post'), prePractical: practicalCount('pre'), postPractical: practicalCount('post') }
       };
     };
 
@@ -310,7 +366,9 @@ var RockCore = (function () {
       var u = auth(token, 'student');
       if (['pre', 'post'].indexOf(p.kind) < 0) fail('ชนิดแบบทดสอบไม่ถูกต้อง');
       var pr = progressOf(u.id);
+      var old = pr.drafts[p.kind] || {};
       pr.drafts[p.kind] = { answers: (p.answers || []).slice(0, 200), at: iso(env.now()), index: Number(p.index) || 0 };
+      if (old.paper) pr.drafts[p.kind].paper = old.paper;
       pr.updatedAt = iso(env.now());
       put('progress', pr);
       return true;
@@ -327,10 +385,21 @@ var RockCore = (function () {
       var att = attemptsOf(u.id, kind);
       var max = kind === 'pre' ? 1 : (Number(st.postMaxAttempts) || 1);
       var pr = progressOf(u.id);
+      var dr = pr.drafts[kind] || null, paper = [];
+      if (att.length < max) {
+        var need = practicalCount(kind);
+        if (need && (!dr || !dr.paper || !dr.paper.length)) {
+          dr = { answers: (dr && dr.answers) || [], at: (dr && dr.at) || '', index: (dr && dr.index) || 0, paper: makePaper(need) };
+          pr.drafts[kind] = dr; pr.updatedAt = iso(env.now());
+          put('progress', pr);
+        }
+        paper = (dr && dr.paper) || [];
+      }
       return {
         kind: kind,
-        questions: sanitizeQuestions(questions(kind)),
-        draft: pr.drafts[kind] || null,
+        questions: sanitizeQuestions(questions(kind)).concat(paperQuestions(paper)),
+        practical: paper.length,
+        draft: dr ? { answers: dr.answers, at: dr.at, index: dr.index } : null,
         attempts: att.length, maxAttempts: max, canSubmit: att.length < max,
         last: attemptSummary(att.length ? att[att.length - 1] : null)
       };
@@ -347,13 +416,15 @@ var RockCore = (function () {
       var att = attemptsOf(u.id, kind);
       var max = kind === 'pre' ? 1 : (Number(st.postMaxAttempts) || 1);
       if (att.length >= max) fail(kind === 'pre' ? 'ส่งแบบทดสอบก่อนเรียนไปแล้ว' : 'ทำแบบทดสอบหลังเรียนครบจำนวนครั้งแล้ว');
-      var g = gradeTest(kind, p.answers);
+      var pr = progressOf(u.id);
+      var paper = (pr.drafts[kind] && pr.drafts[kind].paper) || [];
+      if (practicalCount(kind) && !paper.length) fail('ชุดข้อสอบหินปริศนาไม่ตรงกับที่เปิดไว้ กรุณาโหลดหน้าแบบทดสอบใหม่แล้วตอบ 5 ข้อสุดท้ายอีกครั้ง');
+      var g = gradeTest(kind, p.answers, paper);
       var n = att.length + 1;
       put('attempts', {
         id: u.id + ':' + kind + ':' + n, userId: u.id, kind: kind, n: n, score: g.score, total: g.total, percent: g.percent,
-        byTopic: g.byTopic, answers: p.answers.map(Number), submittedAt: iso(env.now())
+        byTopic: g.byTopic, answers: p.answers.map(Number), submittedAt: iso(env.now()), paper: paper
       });
-      var pr = progressOf(u.id);
       delete pr.drafts[kind];
       pr.updatedAt = iso(env.now());
       put('progress', pr);
@@ -367,13 +438,20 @@ var RockCore = (function () {
       var a = lastAttempt(u.id, kind);
       if (!a) fail('ยังไม่ได้ส่งแบบทดสอบ');
       if (kind === 'pre' && !lastAttempt(u.id, 'post')) fail('ดูเฉลยแบบทดสอบก่อนเรียนได้หลังทำแบบทดสอบหลังเรียน');
-      var qs = questions(kind);
-      return {
-        attempt: attemptSummary(a, true),
-        items: qs.map(function (q, i) {
-          return { id: q.id, topic: q.topic, q: q.q, choices: q.choices, answer: Number(q.answer), chosen: a.answers ? Number(a.answers[i]) : null, explain: q.explain || '', review: q.review || '' };
-        })
-      };
+      var qs = questions(kind), m = rockMap();
+      var items = qs.map(function (q, i) {
+        return { id: q.id, topic: q.topic, q: q.q, choices: q.choices, answer: Number(q.answer), chosen: a.answers ? Number(a.answers[i]) : null, explain: q.explain || '', review: q.review || '' };
+      });
+      (a.paper || []).forEach(function (p, k) {
+        var r = m[p.rock] || {}, i = qs.length + k;
+        items.push({
+          id: 'lab' + (k + 1), topic: 'lab', practical: true, rock: p.rock, q: 'หินปริศนาก้อนที่ ' + (k + 1) + ' คือหินชนิดใด',
+          choices: p.choices.map(function (id) { return rockName(m, id); }), answer: Number(p.answer), chosen: a.answers ? Number(a.answers[i]) : null,
+          explain: [r.th ? r.th + (r.chip ? ' (' + r.chip + ')' : '') : '', r.tex ? 'เนื้อหิน: ' + r.tex : '', r.minT ? 'แร่ประกอบหิน: ' + r.minT : ''].filter(Boolean).join(' · '),
+          review: 'ar/' + p.rock
+        });
+      });
+      return { attempt: attemptSummary(a, true), items: items };
     };
 
     /* ---------- ใบงาน ---------- */
@@ -492,6 +570,9 @@ var RockCore = (function () {
           if (!(Number(q.answer) >= 0 && Number(q.answer) < q.choices.length)) fail('ข้อ ' + (i + 1) + ' ยังไม่ได้เลือกเฉลย');
           if (!q.id) q.id = p.key.slice(0, 3) + (i + 1);
         });
+        var pc = Number(p.value.practical || 0);
+        if (!(pc >= 0 && pc <= LAB_MAX) || Math.floor(pc) !== pc) fail('จำนวนข้อหินปริศนาต้องเป็นจำนวนเต็ม 0–' + LAB_MAX);
+        p.value.practical = pc;
       }
       put('content', { key: p.key, value: p.value, updatedAt: iso(env.now()) });
       return content(p.key);

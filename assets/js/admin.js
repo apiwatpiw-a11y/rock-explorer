@@ -6,7 +6,8 @@ window.RockAdmin = (function () {
   var TABS = [['overview', 'ภาพรวม'], ['students', 'ผู้เรียน'], ['worksheets', 'ตรวจใบงาน'], ['tests', 'ข้อสอบ'], ['lessons', 'เนื้อหาบทเรียน'], ['activities', 'ใบงานและแบบสอบถาม'], ['rocks', 'หินและโมเดล'], ['settings', 'ตั้งค่า']];
   var STEP_TH = ['ทดสอบก่อนเรียน', 'ศึกษาเนื้อหา', 'สำรวจหิน AR', 'ทำใบงาน', 'ทดสอบหลังเรียน', 'ความพึงพอใจ'];
   var STEP_ID = ['pretest', 'lessons', 'ar', 'worksheet', 'posttest', 'survey'];
-  var TOPIC_TH = { ign: 'หินอัคนี', sed: 'หินตะกอน', met: 'หินแปร' };
+  var TOPIC_TH = { ign: 'หินอัคนี', sed: 'หินตะกอน', met: 'หินแปร', lab: 'หินปริศนา (ปฏิบัติ)' };
+  function fullMarks(t) { return (t && t.questions ? t.questions.length : 0) + (Number(t && t.practical) || 0); }
   var TYPE_TH = { igneous: 'หินอัคนี', sedimentary: 'หินตะกอน', metamorphic: 'หินแปร', '': '–' };
   var CAT_TH = { ign: 'หินอัคนี', sed: 'หินตะกอน', met: 'หินแปร' };
   var TH = ['ก', 'ข', 'ค', 'ง'];
@@ -59,7 +60,7 @@ window.RockAdmin = (function () {
     var post = st.filter(function (s) { return s.post; }).map(function (s) { return s.post.score; });
     var pairs = st.filter(function (s) { return s.pre && s.post; });
     var gain = pairs.map(function (s) { return s.post.score - s.pre.score; });
-    var total = (content.posttest.questions || []).length;
+    var total = fullMarks(content.posttest);
     var pass = st.filter(function (s) { return s.post && s.post.percent >= Number(content.settings.passPercent || 0); }).length;
     var sv = st.filter(function (s) { return s.survey; });
     var items = (content.survey.items || []);
@@ -67,7 +68,7 @@ window.RockAdmin = (function () {
     var allR = []; sv.forEach(function (s) { s.survey.ratings.forEach(function (x) { allR.push(Number(x)); }); });
     var kpis = '<div class="kpis">' +
       kpi('นักเรียน', n, 'คน') + kpi('เรียนครบ 6 ขั้น', done6, n ? Math.round(done6 / n * 100) + '% ของทั้งหมด' : '') +
-      kpi('คะแนนเฉลี่ยก่อนเรียน', f1(avg(pre)), pre.length + ' คน · เต็ม ' + (content.pretest.questions || []).length) +
+      kpi('คะแนนเฉลี่ยก่อนเรียน', f1(avg(pre)), pre.length + ' คน · เต็ม ' + fullMarks(content.pretest)) +
       kpi('คะแนนเฉลี่ยหลังเรียน', f1(avg(post)), post.length + ' คน · เต็ม ' + total) +
       kpi('พัฒนาการเฉลี่ย', gain.length ? (avg(gain) >= 0 ? '+' : '') + f1(avg(gain)) : '–', pairs.length + ' คนที่มีคะแนนทั้งสองครั้ง') +
       kpi('ผ่านเกณฑ์หลังเรียน', pass, 'เกณฑ์ร้อยละ ' + content.settings.passPercent) +
@@ -77,7 +78,7 @@ window.RockAdmin = (function () {
       var c = st.filter(function (s) { return s.steps.done[id]; }).length;
       return '<div><span>' + (i + 1) + '. ' + STEP_TH[i] + '</span><span class="track"><i style="width:' + (n ? c / n * 100 : 0) + '%"></i></span><span class="tnum">' + c + '/' + n + '</span></div>';
     }).join('') + '</div></section>';
-    var topics = ['ign', 'sed', 'met'].map(function (t) {
+    var topics = ['ign', 'sed', 'met', 'lab'].map(function (t) {
       var a = [], b = [];
       st.forEach(function (s) { if (s.pre && s.pre.byTopic && s.pre.byTopic[t]) a.push(s.pre.byTopic[t].score / s.pre.byTopic[t].total * 100); if (s.post && s.post.byTopic && s.post.byTopic[t]) b.push(s.post.byTopic[t].score / s.post.byTopic[t].total * 100); });
       return '<div><span>' + TOPIC_TH[t] + '</span><span style="display:grid;gap:4px"><span class="track" title="ก่อนเรียน"><i style="width:' + (avg(a) || 0) + '%;background:#9FC9BE"></i></span><span class="track" title="หลังเรียน"><i style="width:' + (avg(b) || 0) + '%"></i></span></span><span class="tnum" style="font-size:.85rem">' + (avg(a) == null ? '–' : Math.round(avg(a)) + '%') + ' → ' + (avg(b) == null ? '–' : Math.round(avg(b)) + '%') + '</span></div>';
@@ -244,7 +245,9 @@ window.RockAdmin = (function () {
     }, { id: '', topic: 'ign', q: '', choices: ['', '', '', ''], answer: 0, explain: '', review: '' }, { label: function (i) { return 'ข้อ ' + (i + 1); }, addLabel: 'ข้อสอบ' });
     return '<div class="toolbar"><div class="tabbar" style="width:auto"><button type="button" data-x="testkind" data-v="pretest" aria-selected="' + (key === 'pretest') + '">แบบทดสอบก่อนเรียน</button><button type="button" data-x="testkind" data-v="posttest" aria-selected="' + (key === 'posttest') + '">แบบทดสอบหลังเรียน</button></div></div>' +
       (tested ? '<div class="status warn">' + ic('bulb') + '<span>มีนักเรียนทำชุดนี้แล้ว ' + tested + ' คน การแก้เฉลยหรือลำดับข้อจะทำให้การแสดงเฉลยย้อนหลังคลาดเคลื่อน ควรแก้ก่อนเริ่มใช้กับนักเรียน</span></div>' : '') +
-      '<div class="ed"><fieldset><legend>ข้อความหัวหน้า</legend>' + inp('title', 'ชื่อแบบทดสอบ', 'text') + inp('subtitle', 'คำอธิบาย', 'text') + inp('note', 'หมายเหตุถึงนักเรียน', 'text') + '</fieldset>' + qs + '</div>' + saveBar(key, 'แบบทดสอบ' + (key === 'pretest' ? 'ก่อนเรียน' : 'หลังเรียน'));
+      '<div class="ed"><fieldset><legend>ข้อความหัวหน้า</legend>' + inp('title', 'ชื่อแบบทดสอบ', 'text') + inp('subtitle', 'คำอธิบาย', 'text') + inp('note', 'หมายเหตุถึงนักเรียน', 'text') + '</fieldset>' +
+      '<fieldset><legend>ข้อสอบปฏิบัติ: หินปริศนา</legend>' + inp('practical', 'จำนวนข้อหินปริศนา (0–10 ข้อ ต่อท้ายชุดข้อสอบ)', 'number') +
+      '<p class="muted" style="font-size:.92rem;margin:0">ระบบสุ่มหินจากห้องสำรวจหิน AR ให้นักเรียนแต่ละคนไม่ซ้ำกัน แสดงเป็นโมเดล 3 มิติให้หมุนดู พร้อมตัวเลือกชื่อหิน 4 ตัว และสุ่มใหม่ทุกครั้งที่สอบ หินที่ตั้งค่าโมเดลเป็น none จะไม่ถูกสุ่ม</p></fieldset>' + qs + '</div>' + saveBar(key, 'แบบทดสอบ' + (key === 'pretest' ? 'ก่อนเรียน' : 'หลังเรียน'));
   }
 
   /* ---------- เนื้อหาบทเรียน ---------- */
@@ -334,7 +337,7 @@ window.RockAdmin = (function () {
   function stamp() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function exportCsv(kind) {
     var st = students(), rows, name;
-    var tp = ['ign', 'sed', 'met'];
+    var tp = ['ign', 'sed', 'met', 'lab'];
     if (kind === 'scores') {
       name = 'ผลคะแนน-ROCK-EXPLORER-' + stamp() + '.csv';
       rows = [['ห้อง', 'เลขที่', 'เลขประจำตัว', 'ชื่อ–นามสกุล', 'ขั้นที่ทำแล้ว (จาก 6)', 'ก่อนเรียน', 'ก่อนเรียน (%)', 'หลังเรียน', 'หลังเรียน (%)', 'พัฒนาการ (คะแนน)', 'จำนวนครั้งสอบหลังเรียน', 'ผ่านเกณฑ์'].concat(tp.map(function (t) { return 'ก่อนเรียน ' + TOPIC_TH[t]; }), tp.map(function (t) { return 'หลังเรียน ' + TOPIC_TH[t]; }), ['ใบงาน', 'คะแนนใบงาน', 'แบบสอบถาม', 'ลงทะเบียน', 'เข้าใช้ล่าสุด'])];
@@ -346,13 +349,14 @@ window.RockAdmin = (function () {
     } else if (kind === 'items') {
       name = 'คำตอบรายข้อ-ROCK-EXPLORER-' + stamp() + '.csv';
       var preQ = content.pretest.questions || [], postQ = content.posttest.questions || [];
-      rows = [['ห้อง', 'เลขที่', 'เลขประจำตัว', 'ชื่อ–นามสกุล'].concat(preQ.map(function (_, i) { return 'ก่อน ข้อ ' + (i + 1); }), postQ.map(function (_, i) { return 'หลัง ข้อ ' + (i + 1); }))];
+      rows = [['ห้อง', 'เลขที่', 'เลขประจำตัว', 'ชื่อ–นามสกุล'].concat(preQ.map(function (_, i) { return 'ก่อน ข้อ ' + (i + 1); }), postQ.map(function (_, i) { return 'หลัง ข้อ ' + (i + 1); }), ['ก่อน หินปริศนา', 'หลัง หินปริศนา'])];
       rows.push(['', '', '', 'เฉลย'].concat(preQ.map(function (q) { return TH[q.answer]; }), postQ.map(function (q) { return TH[q.answer]; })));
       st.forEach(function (s) {
         var a = (s.pre && s.pre.answers) || [], b = (s.post && s.post.answers) || [];
-        rows.push([s.room, s.no, s.id, s.name].concat(preQ.map(function (q, i) { return a[i] == null ? '' : (Number(a[i]) === Number(q.answer) ? 1 : 0); }), postQ.map(function (q, i) { return b[i] == null ? '' : (Number(b[i]) === Number(q.answer) ? 1 : 0); })));
+        var lab = function (x) { return x && x.byTopic && x.byTopic.lab ? x.byTopic.lab.score + '/' + x.byTopic.lab.total : ''; };
+        rows.push([s.room, s.no, s.id, s.name].concat(preQ.map(function (q, i) { return a[i] == null ? '' : (Number(a[i]) === Number(q.answer) ? 1 : 0); }), postQ.map(function (q, i) { return b[i] == null ? '' : (Number(b[i]) === Number(q.answer) ? 1 : 0); }), [lab(s.pre), lab(s.post)]));
       });
-      rows.push([]); rows.push(['หมายเหตุ: 1 = ตอบถูก, 0 = ตอบผิด']);
+      rows.push([]); rows.push(['หมายเหตุ: 1 = ตอบถูก, 0 = ตอบผิด · หินปริศนาสุ่มต่างกันในแต่ละคน จึงสรุปเป็นจำนวนข้อที่ตอบถูก']);
     } else if (kind === 'survey') {
       name = 'แบบสอบถาม-ROCK-EXPLORER-' + stamp() + '.csv';
       var items = content.survey.items || [];
