@@ -60,7 +60,8 @@
     bookmark: '<path d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2"/>'
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2"/>',
+    gem: '<path d="M6 3.5h12l3.5 5L12 21 2.5 8.5z"/><path d="M2.5 8.5h19M9 3.5 7.5 8.5 12 21l4.5-12.5L15 3.5"/>'
   };
   function ic(name, cls) { return '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" aria-hidden="true">' + (I[name] || '') + '</svg>'; }
   var LOGO = '<svg viewBox="0 0 48 48" fill="none" stroke="#153E3D" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 19 16.5 7.5l15.5 1L41.5 21 37.5 37 22.5 42.5 9.5 33.5z"/><path d="m16.5 7.5 4 12.5L32 8.5M20.5 20 7 19M20.5 20l2 22.5M20.5 20l17 17M20.5 20l21-1"/></svg>';
@@ -184,6 +185,7 @@
       '<button type="button" data-act="resetdemo">ล้างข้อมูลทดลอง</button></div></div>';
     return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="#/" aria-label="ROCK EXPLORER หน้าแรก">' + LOGO +
       '<span><b>ROCK EXPLORER</b><small>บทเรียนออนไลน์ เรื่องทรัพยากรหิน</small></span></a>' +
+      '<span class="cswitch" role="group" aria-label="เลือกบทเรียน"><a href="index.html#/" aria-current="page">' + ic('mountain') + '<span class="lg">ทรัพยากร</span>หิน</a><a href="mineral.html#/">' + ic('gem') + 'แร่</a></span>' +
       '<button class="navtoggle" type="button" data-act="nav" aria-label="เปิดเมนู" aria-expanded="false">' + ic('menu') + '</button>' +
       '<nav class="mainnav" aria-label="เมนูหลัก">' + nav + '</nav>' + acct + '</div></header>' + demo;
   }
@@ -256,7 +258,16 @@
         return '<a class="rockcard" href="#/lesson/' + k + '/origin"><span class="img" style="' + bg(l.homeImage) + '" role="img" aria-label="' + esc(l.th) + '"></span><span class="tx"><b class="' + (k === 'sedimentary' ? 'sed' : '') + '">' + esc(l.th) + '</b><span>' + esc(l.en) + '</span><em>ดูบทเรียน ' + ic('arrow') + '</em></span></a>';
       }).join('') + '</div></section>';
     var foot = '<footer class="foot gutter"><span>' + esc(st.schoolName) + (st.contact ? ' · ' + esc(st.contact) : '') + '</span><span>ภาพหินในเว็บไซต์เป็นภาพจำลองประกอบการเรียนรู้ · โมเดล 3 มิติแสดงเครดิตผู้สแกนในห้องสำรวจหิน</span></footer>';
-    return hero + path + cards + foot;
+    // บทเรียนอื่นในระบบ (ใช้บัญชีเดียวกัน)
+    var courses = '<section class="section gutter"><h2>บทเรียนในระบบ ROCK EXPLORER</h2><p class="muted" style="margin-top:-6px">ใช้บัญชีเดียวกัน เข้าเรียนได้ทุกบทเรียน ความก้าวหน้าและคะแนนของแต่ละบทเรียนแยกกัน</p><div class="coursecards">' +
+      courseCard('#/', 'assets/img/hero-rocks.jpg', 'ทรัพยากรหิน', 'หินอัคนี หินตะกอน หินแปร · สำรวจหิน 3 มิติและ AR', S.me, true) +
+      courseCard('mineral.html#/', 'assets/mineral/img/hero-minerals.webp', 'แร่', 'นิยาม โครงสร้างผลึก สมบัติของแร่ และแร่เศรษฐกิจ · ห้องทดลองเสมือน', S.other, false) + '</div></section>';
+    if (isStudent() && !S.other) { S.other = { loading: true }; API.call('me', {}, { course: 'mineral' }).then(function (d) { S.other = d && ('labTested' in d) ? d : { failed: true }; if (!route()) render(); }, function () { S.other = { failed: true }; }); }
+    return hero + path + cards + courses + foot;
+  }
+  function courseCard(href, img, title, text, me, cur) {
+    var prog = isStudent() && me && me.steps ? '<span class="cprog"><i style="width:' + Math.round(me.steps.count / 6 * 100) + '%"></i></span><small>' + me.steps.count + '/6 ขั้นตอน</small>' : '';
+    return '<a class="card coursecard' + (cur ? ' cur' : '') + '" href="' + href + '"><span class="img" style="' + bg(img) + '"></span><span class="tx"><b>' + esc(title) + (cur ? ' <span class="tag ok">กำลังเรียน</span>' : '') + '</b><span>' + esc(text) + '</span>' + prog + '</span>' + ic('arrow') + '</a>';
   }
   function pin(text, x, y, dx, dy) {
     return '<span class="tagpin" style="left:' + x + '%;top:' + y + '%"><span>' + esc(text) + '</span></span>' +
@@ -315,7 +326,7 @@
   }
   function afterAuth(res) {
     API.setSession({ token: res.token, user: res.user });
-    S.user = res.user; S.test = null; S.review = null; S.ws = null;
+    S.user = res.user; S.test = null; S.review = null; S.ws = null; S.other = null;
     loadMe().then(function () {
       toast('ยินดีต้อนรับ ' + (res.user.name || res.user.id));
       var to = S.after || (res.user.role === 'teacher' ? 'admin' : '');
@@ -1031,7 +1042,7 @@
       case 'side': var sd = $('#side'); var o = !sd.classList.contains('open'); sd.classList.toggle('open', o); a.setAttribute('aria-expanded', o); break;
       case 'logout':
         API.call('logout', {}).catch(function () { /* ข้าม */ });
-        API.setSession(null); S.user = null; S.me = null; S.test = null; S.review = null; toast('ออกจากระบบแล้ว'); go(''); break;
+        API.setSession(null); S.user = null; S.me = null; S.test = null; S.review = null; S.other = null; toast('ออกจากระบบแล้ว'); go(''); break;
       case 'resetdemo':
         confirmBox('ล้างข้อมูลทดลอง?', 'บัญชี คำตอบ และคะแนนที่ทดลองไว้ในเบราว์เซอร์นี้จะถูกลบ แล้วเริ่มใหม่พร้อมข้อมูลตัวอย่าง', 'ล้างข้อมูล').then(function (y) {
           if (!y) return; API.resetDemo(); S.user = null; S.me = null; S.test = null; S.review = null; S.content = null; boot();

@@ -14,6 +14,8 @@ var RockAPI = (function () {
   else if (/\/dev(\?.*)?$/.test(RAW)) PROBLEM = 'API_URL เป็นลิงก์ทดสอบ (/dev) ต้องใช้ลิงก์ที่ลงท้ายด้วย /exec';
   else if (!REMOTE) PROBLEM = 'API_URL ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com/macros/s/ และลงท้ายด้วย /exec';
   if (REMOTE) cfg.API_URL = RAW;
+  // บทเรียนของหน้านี้: 'rock' (index.html) หรือ 'mineral' (mineral.html) ใช้บัญชีผู้ใช้ร่วมกัน
+  var COURSE = window.ROCK_COURSE || 'rock';
   var DEMO_KEY = 'rockexplorer.demo.v1';
   var SESSION_KEY = 'rockexplorer.session.v1';
   var mem = {};
@@ -48,8 +50,16 @@ var RockAPI = (function () {
     try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* ข้าม */ }
     return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   }
-  var core = null;
-  function demoCore() {
+  var core = null, cores = {};
+  function demoCore(course) {
+    if (course && course !== 'rock') {
+      if (cores[course]) return cores[course];
+      if (course !== 'mineral' || !window.MINERAL_DEFAULT_CONTENT) throw Object.assign(new Error('หน้านี้ไม่มีข้อมูลบทเรียน ' + course), { userFacing: true });
+      var rc = demoCore('rock');
+      cores[course] = RockCore.create(rc.__store, rc.__env, window.MINERAL_DEFAULT_CONTENT, 'mineral', rc);
+      if (!rc.__store.rows('m_attempts').length) seedMineral(cores[course]);
+      return cores[course];
+    }
     if (core) return core;
     var store = LocalStore();
     var env = {
@@ -61,6 +71,7 @@ var RockAPI = (function () {
       }
     };
     core = RockCore.create(store, env, window.ROCK_DEFAULT_CONTENT);
+    core.__store = store; core.__env = env;
     if (store.empty()) seedDemo(core);
     return core;
   }
@@ -96,18 +107,39 @@ var RockAPI = (function () {
     });
   }
 
+  /* ข้อมูลตัวอย่างบทเรียนเรื่องแร่ (นักเรียนตัวอย่างชุดเดียวกับบทเรียนหิน) */
+  function seedMineral(c) {
+    var M = window.MINERAL_DEFAULT_CONTENT;
+    var key = function (k) { return M[k].questions.map(function (q) { return q.answer; }); };
+    var ans = function (k, n) { return key(k).map(function (a, i) { return i < n ? a : (a + 1) % 4; }); };
+    var lab = function (tok, kind, a) { var t = c.handle('getTest', { kind: kind }, tok); for (var i = 0; t.ok && i < (t.data.practical || 0); i++) a.push(i % 2 ? 0 : 1); return a; };
+    [{ id: 'demo01', pre: 9, post: 17, ws: true, survey: [5, 5, 4, 4, 5] }, { id: 'demo02', pre: 7, post: 14, ws: true, survey: null }, { id: 'demo03', pre: 11, post: null, ws: false, survey: null }].forEach(function (s) {
+      var r = c.handle('login', { id: s.id, password: '1234' }); if (!r.ok) return; var tok = r.data.token;
+      c.handle('submitTest', { kind: 'pre', answers: lab(tok, 'pre', ans('pretest', s.pre)) }, tok);
+      M.lessons.order.forEach(function (l) { ['t1', 't2', 't3', 't4'].forEach(function (t) { c.handle('saveProgress', { lesson: { type: l, tab: t } }, tok); }); });
+      var b = []; ['talc', 'calcite', 'quartz', 'halite', 'hematite', 'magnetite'].forEach(function (m) { ['hardness', 'streak', 'lens'].forEach(function (p) { b.push({ mineral: m, prop: p }); }); });
+      c.handle('saveProgress', { labTest: b }, tok);
+      var rows = {}; M.worksheet.samples.forEach(function (x, i) { rows[x.id] = { obs: 'บันทึกจากผลการทดสอบ', type: s.id === 'demo02' && i === 1 ? 'magnetite' : x.answer, reason: 'สอดคล้องกับความแข็ง สีผง และปฏิกิริยา' }; });
+      c.handle('saveWorksheet', { answers: { rows: rows, questions: { q1: 'เพชรมีโครงข่ายพันธะโคเวเลนต์สามมิติ', q2: 'ไส้ดินสอทำจากแกรไฟต์ เพราะอ่อนและเป็นชั้น' } }, submit: s.ws }, tok);
+      if (s.post != null) c.handle('submitTest', { kind: 'post', answers: lab(tok, 'post', ans('posttest', s.post)) }, tok);
+      if (s.survey) c.handle('submitSurvey', { ratings: s.survey, comment: 'ห้องทดลองเสมือนสนุกมาก' }, tok);
+      c.handle('logout', {}, tok);
+    });
+  }
+
   /* ---------- การเข้าสู่ระบบ ---------- */
   var session = null;
   try { session = JSON.parse(lsGet(SESSION_KEY) || 'null'); } catch (e) { session = null; }
   function setSession(s) { session = s; if (s) lsSet(SESSION_KEY, JSON.stringify(s)); else lsDel(SESSION_KEY); }
 
-  function call(action, payload) {
+  function call(action, payload, opts) {
     var token = session && session.token;
+    var course = (opts && opts.course) || COURSE;
     if (!REMOTE) {
       return new Promise(function (resolve, reject) {
         setTimeout(function () {
           var r;
-          try { r = demoCore().handle(action, payload, token); } catch (e) { r = { ok: false, error: e.message }; }
+          try { r = demoCore(course).handle(action, payload, token); } catch (e) { r = { ok: false, error: e.message }; }
           if (r.ok) resolve(r.data); else reject(new Error(r.error));
         }, 60);
       });
@@ -115,7 +147,7 @@ var RockAPI = (function () {
     return fetch(cfg.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: action, payload: payload || {}, token: token || '' })
+      body: JSON.stringify(course === 'rock' ? { action: action, payload: payload || {}, token: token || '' } : { action: action, payload: payload || {}, token: token || '', course: course })
     }).then(function (res) {
       if (!res.ok) throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (' + res.status + ')');
       return res.json();
@@ -135,7 +167,8 @@ var RockAPI = (function () {
     session: function () { return session; },
     setSession: setSession,
     demoClassCode: function () { try { return REMOTE ? '' : demoCore().settings().classCode; } catch (e) { return ''; } },
-    resetDemo: function () { lsDel(DEMO_KEY); lsDel(SESSION_KEY); session = null; core = null; },
+    resetDemo: function () { lsDel(DEMO_KEY); lsDel(SESSION_KEY); session = null; core = null; cores = {}; },
+    course: COURSE,
     store: { get: lsGet, set: lsSet, del: lsDel }
   };
 })();

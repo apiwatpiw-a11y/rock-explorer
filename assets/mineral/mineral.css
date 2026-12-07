@@ -1,0 +1,87 @@
+/* ROCK EXPLORER — ส่วนเสริมหน้าตาของบทเรียนเรื่องแร่ (ใช้ร่วมกับ assets/css/style.css) */
+.mhero img { filter: drop-shadow(0 18px 24px rgb(21 62 61 / .12)); }
+.side .mdeco { background-size: 90% auto; background-position: bottom center; }
+.thumb .t { background-size: contain !important; background-color: #fff; }
+.arprev img { object-fit: contain; }
+
+/* บทเรียน */
+.mlesson { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+.mlesson.wide { grid-template-columns: minmax(0, 1fr); }
+.mlesson .figure.mfig { aspect-ratio: auto; position: sticky; top: 92px; }
+.mlesson.wide .figure.mfig { position: static; }
+.mfig > img { position: static !important; width: 100%; height: auto !important; }
+.mfig.gal { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 14px; background: linear-gradient(180deg, #F6FBF9, #DDEFE8); }
+.mlesson:not(.wide) .mfig.gal { grid-template-columns: minmax(0, 1fr); }
+.gitem { display: grid; grid-template-columns: 110px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: center; padding: 8px; border-radius: 12px; text-decoration: none; color: var(--ink); }
+.gitem:hover, .gitem:focus-visible { background: rgb(255 255 255 / .8); }
+.gitem img { position: static !important; grid-row: 1 / 4; width: 110px !important; height: 110px !important; object-fit: contain !important; }
+.gitem b { font-size: 1.15rem; align-self: end; }
+.gitem small { color: var(--muted); font-size: .88rem; }
+.g3d { display: inline-flex; align-items: center; gap: 4px; align-self: start; color: var(--teal); font-size: .86rem; font-weight: 600; }
+.g3d .ic { width: 15px; height: 15px; }
+.mlesson.wide .mfig.gal { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mfig.diag { padding: 14px; background: #fff; }
+.mfig.diag svg { display: block; width: 100%; height: auto; }
+.mfig figcaption { padding-top: 6px; font-size: .9rem; color: var(--muted); text-align: center; }
+.panel .tbl th[scope="row"] { white-space: normal; }
+
+/* ห้องทดลองเสมือน */
+.labframe { position: relative; overflow: hidden; border-radius: var(--r); background: #EDE7DA; box-shadow: var(--shadow); }
+.labframe iframe { display: block; width: 100%; height: 760px; border: 0; }
+.labframe.big iframe { height: 980px; }
+.labframe .state { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgb(255 255 255 / .92); }
+.labframe .state > div { display: grid; justify-items: center; gap: 8px; }
+
+.qcard.qlab { gap: 14px; }
+.qgrid button.lab { border-style: dashed; }
+.labprog { display: grid; gap: 12px; }
+.lphead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.lphead > div:first-child { display: grid; }
+.lphead b { font-size: 1.15rem; color: var(--ink); }
+.lphead .muted { font-size: .9rem; }
+.lphead .bar { flex: 1; min-width: 180px; height: 10px; background: var(--teal-100); border-radius: 10px; overflow: hidden; }
+.lphead .bar i { display: block; height: 100%; background: var(--teal); border-radius: 10px; }
+.mchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mchip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 3px 12px 3px 4px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: .95rem; }
+.mchip:hover { border-color: var(--teal); }
+.mchip img { width: 32px; height: 32px; object-fit: contain; }
+.mchip small { color: var(--muted); font-size: .8rem; }
+.mchip.part { border-color: var(--sand); background: var(--sand-50); }
+.mchip.ok { border-color: var(--ok); background: #EAF6EF; }
+.credits { font-size: .88rem; color: var(--muted); }
+.credits summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.arhead .btn { min-height: 46px; }
+
+/* ใบงาน */
+.clues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.clue { display: grid; align-content: start; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--teal-50); }
+.clue b { font-size: 1.15rem; color: var(--ink); }
+.clue ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: .95rem; }
+
+.mseg { max-width: 100%; overflow-x: auto; }
+.mseg button { padding: 0 16px; }
+
+
+@media (max-width: 1100px) { .mlesson { grid-template-columns: minmax(0, 1fr); } .mlesson .figure.mfig { position: static; } .mlesson:not(.wide) .mfig.gal { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .clues { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .labframe iframe, .labframe.big iframe { height: 1500px; }
+  .gitem { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: center; text-align: center; }
+  .gitem img { grid-row: auto; width: 100% !important; max-width: 120px; height: auto !important; aspect-ratio: 1; }
+  .mlesson .mfig.gal, .mlesson.wide .mfig.gal, .mlesson:not(.wide) .mfig.gal { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px; }
+  .gitem b { font-size: .98rem; }
+  .gitem small { display: none; }
+  .mseg { display: flex; grid-auto-flow: unset; grid-template-columns: none; width: 100%; }
+  .mseg button { flex: none; }
+}
+
+/* การ์ดบทเรียนหน้าแรก: ชื่อบทยาวกว่าบทเรียนหิน จึงวางภาพไว้ด้านบน */
+@media (min-width: 1101px) {
+  .rockcards .rockcard { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .rockcards .rockcard .img { min-height: 170px; -webkit-mask-image: none; mask-image: none; }
+  .rockcards .rockcard .tx { padding: 14px 20px 18px; }
+  .rockcards .rockcard b { font-size: 1.4rem; }
+}
+/* ข้อแร่ปริศนา: ให้ห้องทดลองกว้างเต็มแถว รายการข้อสอบย้ายไปด้านล่าง */
+.qwrap.wide { grid-template-columns: minmax(0, 1fr) !important; }
+@media (max-width: 760px) { .mchips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; } .mchip { flex: none; } }

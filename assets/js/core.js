@@ -67,30 +67,65 @@ var RockCore = (function () {
     attempts: { key: 'id', cols: ['id', 'userId', 'kind', 'n', 'score', 'total', 'percent', 'byTopic', 'answers', 'submittedAt', 'paper'], json: ['byTopic', 'answers', 'paper'] },
     worksheets: { key: 'userId', cols: ['userId', 'status', 'answers', 'autoCheck', 'fileId', 'fileName', 'fileUrl', 'submittedAt', 'updatedAt', 'score', 'feedback', 'reviewedAt'], json: ['answers', 'autoCheck'] },
     surveys: { key: 'userId', cols: ['userId', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'ratings', 'comment', 'submittedAt'], json: ['ratings'] },
-    content: { key: 'key', cols: ['key', 'value', 'updatedAt'], json: ['value'] }
+    content: { key: 'key', cols: ['key', 'value', 'updatedAt'], json: ['value'] },
+    /* บทเรียนเรื่องแร่: เก็บแยกแผ่นงาน (ขึ้นต้นด้วย m_) ใช้บัญชีผู้ใช้ร่วมกับบทเรียนหิน */
+    m_progress: { key: 'userId', cols: ['userId', 'steps', 'lessons', 'ar', 'lab', 'drafts', 'lastRoute', 'updatedAt'], json: ['steps', 'lessons', 'ar', 'lab', 'drafts'] },
+    m_attempts: { key: 'id', cols: ['id', 'userId', 'kind', 'n', 'score', 'total', 'percent', 'byTopic', 'answers', 'submittedAt', 'paper'], json: ['byTopic', 'answers', 'paper'] },
+    m_worksheets: { key: 'userId', cols: ['userId', 'status', 'answers', 'autoCheck', 'fileId', 'fileName', 'fileUrl', 'submittedAt', 'updatedAt', 'score', 'feedback', 'reviewedAt'], json: ['answers', 'autoCheck'] },
+    m_surveys: { key: 'userId', cols: ['userId', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'ratings', 'comment', 'submittedAt'], json: ['ratings'] },
+    m_content: { key: 'key', cols: ['key', 'value', 'updatedAt'], json: ['value'] }
   };
   var CONTENT_KEYS = ['settings', 'lessons', 'rocks', 'pretest', 'posttest', 'worksheet', 'survey'];
   var STEP_IDS = ['pretest', 'lessons', 'ar', 'worksheet', 'posttest', 'survey'];
   var LESSON_TYPES = ['igneous', 'sedimentary', 'metamorphic'];
   var LESSON_TABS = ['origin', 'texture', 'classify', 'uses'];
   var SESSION_DAYS = 30;
+  var SHARED_TABLES = { users: 1, sessions: 1 };
+  var LAB_PROPS = ['hardness', 'streak', 'lens', 'magnet', 'acid', 'scan'];
+
+  /* ---------- บทเรียนในระบบ (หนึ่งบัญชี เรียนได้ทุกบทเรียน) ---------- */
+  var COURSES = {
+    rock: {
+      id: 'rock', prefix: '', noun: 'หิน', contentKeys: CONTENT_KEYS, specimenKey: 'rocks',
+      steps: STEP_IDS, lessonTypes: LESSON_TYPES, lessonTabs: LESSON_TABS, paperCats: ['ign', 'sed', 'met'],
+      practicalQ: function (n) { return 'หินปริศนาก้อนที่ ' + n + ' คือหินชนิดใด หมุนและซูมสังเกตเนื้อหินก่อนตอบ'; },
+      practicalReviewQ: function (n) { return 'หินปริศนาก้อนที่ ' + n + ' คือหินชนิดใด'; },
+      explain: function (r) { return [r.th ? r.th + (r.chip ? ' (' + r.chip + ')' : '') : '', r.tex ? 'เนื้อหิน: ' + r.tex : '', r.minT ? 'แร่ประกอบหิน: ' + r.minT : ''].filter(Boolean).join(' · '); },
+      reviewLink: function (id) { return 'ar/' + id; },
+      wsMissing: 'กรอกลักษณะที่สังเกต ประเภทหิน และเหตุผลของตัวอย่าง '
+    },
+    mineral: {
+      id: 'mineral', prefix: 'm_', noun: 'แร่', contentKeys: ['settings', 'lessons', 'minerals', 'pretest', 'posttest', 'worksheet', 'survey'], specimenKey: 'minerals',
+      steps: ['pretest', 'lessons', 'lab', 'worksheet', 'posttest', 'survey'], lessonTypes: ['basics', 'props', 'resources'], lessonTabs: ['t1', 't2', 't3', 't4'], paperCats: null,
+      practicalQ: function (n) { return 'แร่ปริศนาตัวอย่างที่ ' + n + ' คือแร่ชนิดใด ทดสอบสมบัติด้วยเครื่องมือในห้องทดลองก่อนตอบ'; },
+      practicalReviewQ: function (n) { return 'แร่ปริศนาตัวอย่างที่ ' + n + ' คือแร่ชนิดใด'; },
+      explain: function (r) { return [r.th ? r.th + (r.f ? ' ' + r.f : '') : '', r.hT ? 'ความแข็ง ' + r.hT : '', r.streak && r.streak.t ? 'สีผงแร่ ' + r.streak.t : '', r.luster ? 'ความวาว ' + r.luster : '', r.magnetic ? 'ดูดติดแม่เหล็ก' : '', r.acid ? 'ฟู่กับกรด HCl เจือจาง' : '', r.cleav || ''].filter(Boolean).join(' · '); },
+      reviewLink: function (id) { return 'lab/' + id; },
+      wsMissing: 'กรอกสมบัติที่ทดสอบ ชื่อแร่ และเหตุผลของตัวอย่าง '
+    }
+  };
 
   function fail(msg) { var e = new Error(msg); e.userFacing = true; throw e; }
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function str(v, max) { v = v == null ? '' : String(v).trim(); return max ? v.slice(0, max) : v; }
   function iso(ms) { return new Date(ms).toISOString(); }
 
-  function create(store, env, defaults) {
+  /* courseId: 'rock' (ค่าเริ่มต้น) หรือ 'mineral'
+     account: แกนระบบของบทเรียนหลัก ใช้ลงทะเบียน/เข้าสู่ระบบร่วมกัน (ส่งมาเมื่อสร้างบทเรียนอื่นที่ไม่ใช่หิน) */
+  function create(store, env, defaults, courseId, account) {
     defaults = defaults || {};
+    var CO = COURSES[courseId] || COURSES.rock;
+    var CONTENT_KEYS = CO.contentKeys, STEP_IDS = CO.steps, LESSON_TYPES = CO.lessonTypes, LESSON_TABS = CO.lessonTabs;
 
-    function rows(t) { return store.rows(t) || []; }
+    function T(t) { return SHARED_TABLES[t] ? t : CO.prefix + t; }
+    function rows(t) { return store.rows(T(t)) || []; }
     function get(t, key) {
-      var k = SCHEMA[t].key, all = rows(t);
+      var k = SCHEMA[T(t)].key, all = rows(t);
       for (var i = 0; i < all.length; i++) if (String(all[i][k]) === String(key)) return all[i];
       return null;
     }
-    function put(t, row) { store.put(t, row); return row; }
-    function del(t, key) { store.del(t, key); }
+    function put(t, row) { store.put(T(t), row); return row; }
+    function del(t, key) { store.del(T(t), key); }
 
     /* ---------- เนื้อหา ---------- */
     function content(key) {
@@ -117,7 +152,7 @@ var RockCore = (function () {
     /* ---------- ข้อสอบปฏิบัติ: หินปริศนา (สุ่มจากห้องสำรวจหิน) ---------- */
     var LAB_MAX = 10;
     function rockPool() {
-      return (content('rocks') || []).filter(function (r) { return r && r.id && r.th && r.model !== 'none'; });
+      return (content(CO.specimenKey) || []).filter(function (r) { return r && r.id && r.th && (r.model !== 'none' || CO.id === 'mineral'); });
     }
     function practicalCount(kind) {
       var t = content(kind === 'post' ? 'posttest' : 'pretest') || {};
@@ -131,7 +166,7 @@ var RockCore = (function () {
     }
     // สุ่มหินปริศนา: ครบทุกกลุ่มก่อน แล้วสุ่มที่เหลือ ตัวเลือกลวงมาจากกลุ่มเดียวกัน 2 ก้อน และกลุ่มอื่น 1 ก้อน
     function makePaper(count) {
-      var pool = rockPool(), cats = ['ign', 'sed', 'met'], picked = [], used = {};
+      var pool = rockPool(), cats = (CO.paperCats || []).slice(), picked = [], used = {};
       shuffle(cats).forEach(function (c) {
         if (picked.length >= count) return;
         var list = shuffle(pool.filter(function (r) { return r.cat === c && !used[r.id]; }));
@@ -141,20 +176,26 @@ var RockCore = (function () {
         if (picked.length < count) { picked.push(r); used[r.id] = true; }
       });
       return shuffle(picked).map(function (r) {
-        var same = shuffle(pool.filter(function (x) { return x.id !== r.id && x.cat === r.cat; }));
-        var other = shuffle(pool.filter(function (x) { return x.cat !== r.cat; }));
-        var lure = same.slice(0, 2).concat(other.slice(0, 1));
+        var lure;
+        if (r.lure && r.lure.length) {
+          // แร่: ตัวเลือกลวงมาจากแร่ที่สับสนได้ง่าย (กำหนดในข้อมูลแร่)
+          lure = shuffle(pool.filter(function (x) { return x.id !== r.id && r.lure.indexOf(x.id) >= 0; })).slice(0, 3);
+        } else {
+          var same = shuffle(pool.filter(function (x) { return x.id !== r.id && x.cat === r.cat; }));
+          var other = shuffle(pool.filter(function (x) { return x.cat !== r.cat; }));
+          lure = same.slice(0, 2).concat(other.slice(0, 1));
+        }
         shuffle(pool.filter(function (x) { return x.id !== r.id && lure.indexOf(x) < 0; })).forEach(function (x) { if (lure.length < 3) lure.push(x); });
         var choices = shuffle([r].concat(lure)).map(function (x) { return x.id; });
         return { rock: r.id, choices: choices, answer: choices.indexOf(r.id) };
       });
     }
-    function rockMap() { var m = {}; (content('rocks') || []).forEach(function (r) { m[r.id] = r; }); return m; }
+    function rockMap() { var m = {}; (content(CO.specimenKey) || []).forEach(function (r) { m[r.id] = r; }); return m; }
     function rockName(m, id) { return (m[id] && m[id].th) || id; }
     function paperQuestions(paper) {
       var m = rockMap();
       return (paper || []).map(function (p, i) {
-        return { id: 'lab' + (i + 1), topic: 'lab', practical: true, model: p.rock, q: 'หินปริศนาก้อนที่ ' + (i + 1) + ' คือหินชนิดใด หมุนและซูมสังเกตเนื้อหินก่อนตอบ', choices: p.choices.map(function (id) { return rockName(m, id); }), image: '' };
+        return { id: 'lab' + (i + 1), topic: 'lab', practical: true, model: p.rock, q: CO.practicalQ(i + 1), choices: p.choices.map(function (id) { return rockName(m, id); }), image: '' };
       });
     }
 
@@ -199,6 +240,7 @@ var RockCore = (function () {
       var p = get('progress', uid);
       if (!p) p = { userId: uid, steps: {}, lessons: {}, ar: {}, drafts: {}, lastRoute: '', updatedAt: '' };
       p.steps = p.steps || {}; p.lessons = p.lessons || {}; p.ar = p.ar || {}; p.drafts = p.drafts || {};
+      if (CO.id === 'mineral') p.lab = p.lab || {};
       return p;
     }
     function attemptsOf(uid, kind) {
@@ -208,9 +250,14 @@ var RockCore = (function () {
     function lastAttempt(uid, kind) { var a = attemptsOf(uid, kind); return a.length ? a[a.length - 1] : null; }
     function rockCats() {
       var m = {};
-      (content('rocks') || []).forEach(function (r) { m[r.id] = r.cat; });
+      (content(CO.specimenKey) || []).forEach(function (r) { m[r.id] = r.cat || 'x'; });
       return m;
     }
+    // ห้องทดลองแร่: นับแร่ที่ทดสอบแล้วอย่างน้อย 3 สมบัติ
+    function labTested(p) {
+      return Object.keys(p.lab || {}).filter(function (id) { return Object.keys(p.lab[id] || {}).length >= 3; }).length;
+    }
+    function labMin() { var n = Math.floor(Number(settings().labMin) || 6); return Math.max(1, Math.min(n, (content(CO.specimenKey) || []).length || 1)); }
     function computeSteps(uid) {
       var p = progressOf(uid);
       var done = {};
@@ -219,9 +266,13 @@ var RockCore = (function () {
         var v = p.lessons[t] || {};
         return LESSON_TABS.every(function (tab) { return !!v[tab]; });
       });
-      var cats = rockCats(), seen = {};
-      Object.keys(p.ar).forEach(function (id) { if (cats[id]) seen[cats[id]] = true; });
-      done.ar = !!(seen.ign && seen.sed && seen.met);
+      if (CO.id === 'mineral') {
+        done.lab = labTested(p) >= labMin();
+      } else {
+        var cats = rockCats(), seen = {};
+        Object.keys(p.ar).forEach(function (id) { if (cats[id]) seen[cats[id]] = true; });
+        done.ar = !!(seen.ign && seen.sed && seen.met);
+      }
       var ws = get('worksheets', uid);
       done.worksheet = !!(ws && (ws.status === 'submitted' || ws.status === 'reviewed'));
       done.posttest = !!lastAttempt(uid, 'post');
@@ -250,7 +301,7 @@ var RockCore = (function () {
       var p = progressOf(u.id);
       var st = settings();
       var posts = attemptsOf(u.id, 'post');
-      return {
+      var out = {
         user: publicUser(u),
         steps: computeSteps(u.id),
         lessons: p.lessons, ar: p.ar, lastRoute: p.lastRoute,
@@ -261,6 +312,8 @@ var RockCore = (function () {
         worksheet: worksheetSummary(get('worksheets', u.id), true),
         survey: get('surveys', u.id) ? { submittedAt: get('surveys', u.id).submittedAt } : null
       };
+      if (CO.id === 'mineral') { out.lab = p.lab; out.labTested = labTested(p); out.labMin = labMin(); }
+      return out;
     }
     function requireStep(u, step, msg) {
       if (!settings().requireSequence) return;
@@ -306,11 +359,16 @@ var RockCore = (function () {
 
     H.publicContent = function () {
       var st = settings();
-      return {
-        settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!st.classCode, arNote: st.arNote, contact: st.contact },
-        lessons: content('lessons'), rocks: content('rocks'), worksheet: content('worksheet'), survey: content('survey'),
+      var code = account ? account.settings().classCode : st.classCode;
+      var out = {
+        settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!code, arNote: st.arNote, contact: st.contact, maxUploadMB: st.maxUploadMB },
+        lessons: content('lessons'), worksheet: content('worksheet'), survey: content('survey'),
         counts: { pre: questions('pre').length + practicalCount('pre'), post: questions('post').length + practicalCount('post'), prePractical: practicalCount('pre'), postPractical: practicalCount('post') }
       };
+      out[CO.specimenKey] = content(CO.specimenKey);
+      if (CO.id === 'mineral') out.settings.labMin = labMin();
+      else delete out.settings.maxUploadMB;
+      return out;
     };
 
     H.register = function (p) {
@@ -356,6 +414,16 @@ var RockCore = (function () {
       if (p.ar) {
         var id = str(p.ar, 40);
         if (rockCats()[id] && !pr.ar[id]) pr.ar[id] = now;
+      }
+      if (CO.id === 'mineral' && p.labTest) {
+        // บันทึกผลการทดสอบในห้องทดลองเสมือน (ทดสอบหลายสมบัติพร้อมกันได้)
+        var tests = Object.prototype.toString.call(p.labTest) === '[object Array]' ? p.labTest.slice(0, 120) : [p.labTest];
+        tests.forEach(function (t) {
+          var mid = str(t && t.mineral, 40), prop = str(t && t.prop, 20);
+          if (!rockCats()[mid] || LAB_PROPS.indexOf(prop) < 0) return;
+          pr.lab[mid] = pr.lab[mid] || {};
+          if (!pr.lab[mid][prop]) pr.lab[mid][prop] = now;
+        });
       }
       pr.updatedAt = now;
       put('progress', pr);
@@ -418,7 +486,7 @@ var RockCore = (function () {
       if (att.length >= max) fail(kind === 'pre' ? 'ส่งแบบทดสอบก่อนเรียนไปแล้ว' : 'ทำแบบทดสอบหลังเรียนครบจำนวนครั้งแล้ว');
       var pr = progressOf(u.id);
       var paper = (pr.drafts[kind] && pr.drafts[kind].paper) || [];
-      if (practicalCount(kind) && !paper.length) fail('ชุดข้อสอบหินปริศนาไม่ตรงกับที่เปิดไว้ กรุณาโหลดหน้าแบบทดสอบใหม่แล้วตอบ 5 ข้อสุดท้ายอีกครั้ง');
+      if (practicalCount(kind) && !paper.length) fail('ชุดข้อสอบ' + CO.noun + 'ปริศนาไม่ตรงกับที่เปิดไว้ กรุณาโหลดหน้าแบบทดสอบใหม่แล้วตอบข้อ' + CO.noun + 'ปริศนาอีกครั้ง');
       var g = gradeTest(kind, p.answers, paper);
       var n = att.length + 1;
       put('attempts', {
@@ -445,10 +513,10 @@ var RockCore = (function () {
       (a.paper || []).forEach(function (p, k) {
         var r = m[p.rock] || {}, i = qs.length + k;
         items.push({
-          id: 'lab' + (k + 1), topic: 'lab', practical: true, rock: p.rock, q: 'หินปริศนาก้อนที่ ' + (k + 1) + ' คือหินชนิดใด',
+          id: 'lab' + (k + 1), topic: 'lab', practical: true, rock: p.rock, q: CO.practicalReviewQ(k + 1),
           choices: p.choices.map(function (id) { return rockName(m, id); }), answer: Number(p.answer), chosen: a.answers ? Number(a.answers[i]) : null,
-          explain: [r.th ? r.th + (r.chip ? ' (' + r.chip + ')' : '') : '', r.tex ? 'เนื้อหิน: ' + r.tex : '', r.minT ? 'แร่ประกอบหิน: ' + r.minT : ''].filter(Boolean).join(' · '),
-          review: 'ar/' + p.rock
+          explain: CO.explain(r),
+          review: CO.reviewLink(p.rock)
         });
       });
       return { attempt: attemptSummary(a, true), items: items };
@@ -478,7 +546,7 @@ var RockCore = (function () {
       if (p.submit) {
         var def = worksheetDef();
         var missing = def.samples.filter(function (s) { var r = ans.rows[s.id]; return !r.obs || !r.type || !r.reason; });
-        if (missing.length) fail('กรอกลักษณะที่สังเกต ประเภทหิน และเหตุผลของตัวอย่าง ' + missing.map(function (s) { return s.id; }).join(', ') + ' ให้ครบก่อนส่ง');
+        if (missing.length) fail(CO.wsMissing + missing.map(function (s) { return s.id; }).join(', ') + ' ให้ครบก่อนส่ง');
         var reqQ = (def.questions || []).filter(function (q) { return q.required !== false && !ans.questions[q.id]; });
         if (reqQ.length) fail('ตอบคำถามท้ายใบงานให้ครบก่อนส่ง');
         var ac = {};
@@ -502,7 +570,7 @@ var RockCore = (function () {
       var ws = get('worksheets', u.id) || { userId: u.id, status: 'draft', answers: {}, autoCheck: {}, fileId: '', fileName: '', fileUrl: '', submittedAt: '', updatedAt: '', score: '', feedback: '', reviewedAt: '' };
       if (ws.status === 'reviewed') fail('ครูตรวจใบงานแล้ว แนบไฟล์เพิ่มไม่ได้');
       var name = str(p.name, 120).replace(/[\\/:*?"<>|]/g, '_') || ('worksheet.' + FILE_TYPES[p.mime]);
-      var saved = env.saveFile('worksheet', u.id + '_' + name, p.mime, b64, false);
+      var saved = env.saveFile('worksheet', (CO.prefix ? CO.id + '_' : '') + u.id + '_' + name, p.mime, b64, false);
       if (ws.fileId && env.deleteFile) { try { env.deleteFile(ws.fileId); } catch (e) { /* ไฟล์เดิมอาจถูกลบไปแล้ว */ } }
       ws.fileId = saved.id; ws.fileName = name; ws.fileUrl = saved.url; ws.updatedAt = iso(env.now());
       put('worksheets', ws);
@@ -571,7 +639,7 @@ var RockCore = (function () {
           if (!q.id) q.id = p.key.slice(0, 3) + (i + 1);
         });
         var pc = Number(p.value.practical || 0);
-        if (!(pc >= 0 && pc <= LAB_MAX) || Math.floor(pc) !== pc) fail('จำนวนข้อหินปริศนาต้องเป็นจำนวนเต็ม 0–' + LAB_MAX);
+        if (!(pc >= 0 && pc <= LAB_MAX) || Math.floor(pc) !== pc) fail('จำนวนข้อ' + CO.noun + 'ปริศนาต้องเป็นจำนวนเต็ม 0–' + LAB_MAX);
         p.value.practical = pc;
       }
       put('content', { key: p.key, value: p.value, updatedAt: iso(env.now()) });
@@ -631,10 +699,16 @@ var RockCore = (function () {
       var uid = normId(p.userId);
       var u = get('users', uid);
       if (!u || u.role !== 'student') fail('ไม่พบบัญชีนักเรียนนี้');
-      var ws = get('worksheets', uid);
-      if (ws && ws.fileId && env.deleteFile) { try { env.deleteFile(ws.fileId); } catch (e) { /* ข้าม */ } }
-      ['progress', 'worksheets', 'surveys'].forEach(function (t) { if (get(t, uid)) del(t, uid); });
-      rows('attempts').filter(function (a) { return a.userId === uid; }).forEach(function (a) { del('attempts', a.id); });
+      // ลบข้อมูลของนักเรียนในทุกบทเรียน (หินและแร่)
+      Object.keys(COURSES).forEach(function (cid) {
+        var px = COURSES[cid].prefix;
+        var ws = (store.rows(px + 'worksheets') || []).filter(function (w) { return String(w.userId) === uid; })[0];
+        if (ws && ws.fileId && env.deleteFile) { try { env.deleteFile(ws.fileId); } catch (e) { /* ข้าม */ } }
+        ['progress', 'worksheets', 'surveys'].forEach(function (t) {
+          if ((store.rows(px + t) || []).some(function (r) { return String(r.userId) === uid; })) store.del(px + t, uid);
+        });
+        (store.rows(px + 'attempts') || []).filter(function (a) { return a.userId === uid; }).forEach(function (a) { store.del(px + 'attempts', a.id); });
+      });
       rows('sessions').filter(function (s) { return s.userId === uid; }).forEach(function (s) { del('sessions', s.token); });
       del('users', uid);
       return true;
@@ -645,6 +719,17 @@ var RockCore = (function () {
       var u = createUser({ id: p.id, name: p.name, password: p.password, role: 'teacher' });
       return publicUser(u);
     };
+
+    // บทเรียนอื่นใช้บัญชีผู้ใช้และรหัสชั้นเรียนเดียวกับบทเรียนหลัก
+    if (account) {
+      ['register', 'login', 'logout', 'changePassword', 'resetPassword', 'createTeacher'].forEach(function (a) {
+        H[a] = function (p, token) {
+          var r = account.handle(a, p, token);
+          if (!r.ok) fail(r.error);
+          return r.data;
+        };
+      });
+    }
 
     function handle(action, payload, token) {
       try {
@@ -659,11 +744,12 @@ var RockCore = (function () {
       handle: handle,
       createUser: createUser,
       computeSteps: computeSteps,
-      settings: settings
+      settings: settings,
+      course: CO.id
     };
   }
 
-  return { create: create, sha256: sha256, SCHEMA: SCHEMA, CONTENT_KEYS: CONTENT_KEYS, STEP_IDS: STEP_IDS, LESSON_TYPES: LESSON_TYPES, LESSON_TABS: LESSON_TABS };
+  return { create: create, sha256: sha256, SCHEMA: SCHEMA, CONTENT_KEYS: CONTENT_KEYS, STEP_IDS: STEP_IDS, LESSON_TYPES: LESSON_TYPES, LESSON_TABS: LESSON_TABS, COURSES: COURSES, LAB_PROPS: LAB_PROPS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = RockCore;
