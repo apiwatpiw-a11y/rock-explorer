@@ -164,7 +164,7 @@
   }
   function topbar(r) {
     var cur = navCurrent(r);
-    var links = [['home', '', 'หน้าแรก'], ['lessons', 'lessons', 'บทเรียน'], ['ar', 'ar', 'สำรวจหิน AR'], ['results', 'results', 'ผลการเรียน']];
+    var links = [['home', '', 'ภาพรวม'], ['lessons', 'lessons', 'บทเรียน'], ['ar', 'ar', 'สำรวจหิน AR'], ['results', 'results', 'ผลการเรียน']];
     if (isTeacher()) links.push(['admin', 'admin', 'จัดการ']);
     var nav = links.map(function (l) {
       return '<a href="#/' + l[1] + '"' + (cur === l[0] ? ' aria-current="page"' : '') + '>' + l[2] + '</a>';
@@ -183,9 +183,9 @@
     var demo = API.remote ? '' : '<div class="demobar"><div class="in gutter"><span><b>โหมดทดลอง</b> ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น · <span class="why">' + esc(API.configProblem) + '</span></span>' +
       '<span>บัญชีครู <code>teacher</code> รหัส <code>teacher1234</code></span><span>รหัสชั้นเรียน <code>' + esc(API.demoClassCode() || 'ไม่ต้องใช้') + '</code></span>' +
       '<button type="button" data-act="resetdemo">ล้างข้อมูลทดลอง</button></div></div>';
-    return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="#/" aria-label="ROCK EXPLORER หน้าแรก">' + LOGO +
+    return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="index.html#/" aria-label="ROCK EXPLORER กลับไปเลือกหัวข้อเรียน">' + LOGO +
       '<span><b>ROCK EXPLORER</b><small>บทเรียนออนไลน์ เรื่องทรัพยากรหิน</small></span></a>' +
-      '<span class="cswitch" role="group" aria-label="เลือกบทเรียน"><a href="index.html#/" aria-current="page">' + ic('mountain') + '<span class="lg">ทรัพยากร</span>หิน</a><a href="mineral.html#/">' + ic('gem') + 'แร่</a></span>' +
+      '<a class="cback" href="index.html#/" title="กลับไปเลือกหัวข้อเรียน">' + ic('back') + '<span>หัวข้อเรียน<span class="lg">ทั้งหมด</span></span></a>' +
       '<button class="navtoggle" type="button" data-act="nav" aria-label="เปิดเมนู" aria-expanded="false">' + ic('menu') + '</button>' +
       '<nav class="mainnav" aria-label="เมนูหลัก">' + nav + '</nav>' + acct + '</div></header>' + demo;
   }
@@ -258,17 +258,9 @@
         return '<a class="rockcard" href="#/lesson/' + k + '/origin"><span class="img" style="' + bg(l.homeImage) + '" role="img" aria-label="' + esc(l.th) + '"></span><span class="tx"><b class="' + (k === 'sedimentary' ? 'sed' : '') + '">' + esc(l.th) + '</b><span>' + esc(l.en) + '</span><em>ดูบทเรียน ' + ic('arrow') + '</em></span></a>';
       }).join('') + '</div></section>';
     var foot = '<footer class="foot gutter"><span>' + esc(st.schoolName) + (st.contact ? ' · ' + esc(st.contact) : '') + '</span><span>ภาพหินในเว็บไซต์เป็นภาพจำลองประกอบการเรียนรู้ · โมเดล 3 มิติแสดงเครดิตผู้สแกนในห้องสำรวจหิน</span></footer>';
-    // บทเรียนอื่นในระบบ (ใช้บัญชีเดียวกัน)
-    var courses = '<section class="section gutter"><h2>บทเรียนในระบบ ROCK EXPLORER</h2><p class="muted" style="margin-top:-6px">ใช้บัญชีเดียวกัน เข้าเรียนได้ทุกบทเรียน ความก้าวหน้าและคะแนนของแต่ละบทเรียนแยกกัน</p><div class="coursecards">' +
-      courseCard('#/', 'assets/img/hero-rocks.jpg', 'ทรัพยากรหิน', 'หินอัคนี หินตะกอน หินแปร · สำรวจหิน 3 มิติและ AR', S.me, true) +
-      courseCard('mineral.html#/', 'assets/mineral/img/hero-minerals.webp', 'แร่', 'นิยาม โครงสร้างผลึก สมบัติของแร่ และแร่เศรษฐกิจ · ห้องทดลองเสมือน', S.other, false) + '</div></section>';
-    if (isStudent() && !S.other) { S.other = { loading: true }; API.call('me', {}, { course: 'mineral' }).then(function (d) { S.other = d && ('labTested' in d) ? d : { failed: true }; if (!route()) render(); }, function () { S.other = { failed: true }; }); }
-    return hero + path + cards + courses + foot;
+    return hero + path + cards + foot;
   }
-  function courseCard(href, img, title, text, me, cur) {
-    var prog = isStudent() && me && me.steps ? '<span class="cprog"><i style="width:' + Math.round(me.steps.count / 6 * 100) + '%"></i></span><small>' + me.steps.count + '/6 ขั้นตอน</small>' : '';
-    return '<a class="card coursecard' + (cur ? ' cur' : '') + '" href="' + href + '"><span class="img" style="' + bg(img) + '"></span><span class="tx"><b>' + esc(title) + (cur ? ' <span class="tag ok">กำลังเรียน</span>' : '') + '</b><span>' + esc(text) + '</span>' + prog + '</span>' + ic('arrow') + '</a>';
-  }
+
   function pin(text, x, y, dx, dy) {
     return '<span class="tagpin" style="left:' + x + '%;top:' + y + '%"><span>' + esc(text) + '</span></span>' +
       '<span class="tagpin" style="left:' + dx + '%;top:' + dy + '%"><em></em></span>';
@@ -990,6 +982,7 @@
     document.title = titleFor(parts[0]);
     if (after) after();
     if (isStudent() && /^(pretest|lessons|lesson|ar|worksheet|posttest|results|survey)/.test(r)) rememberRoute(r);
+    if (isStudent() && r) { try { localStorage.setItem('rockexplorer.lastCourse', 'rock'); } catch (e) { /* ข้าม */ } }
   }
   var routeTimer;
   function rememberRoute(r) {

@@ -3,24 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ROCK EXPLORER</title>
+<title>ROCK EXPLORER · เลือกหัวข้อเรียน</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="บทเรียนออนไลน์ เรื่องทรัพยากรหิน สำหรับนักเรียนมัธยมศึกษาตอนปลาย: ทดสอบก่อนเรียน ศึกษาเนื้อหา สำรวจหิน 3 มิติและ AR ใบงาน ทดสอบหลังเรียน และแบบสอบถาม">
+<meta name="description" content="ROCK EXPLORER ห้องเรียนออนไลน์ วิทยาศาสตร์โลก ม.4–6 เลือกหัวข้อเรียน แร่ และทรัพยากรหิน เรียนด้วยตนเองพร้อมแบบทดสอบ ห้องทดลองเสมือน และโมเดล 3 มิติ">
 <meta name="theme-color" content="#153E3D">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.2.0/dist/model-viewer.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 </head>
 <body>
 <div id="app"><div class="loading"><div class="spin"></div></div></div>
 <noscript><p style="padding:24px">กรุณาเปิดใช้ JavaScript เพื่อใช้งานบทเรียน ROCK EXPLORER</p></noscript>
 <script>/* โหลด config.js ใหม่ทุกครั้ง ไม่ใช้ไฟล์เก่าในแคช */document.write('<script src="assets/js/config.js?v=' + Date.now() + '"><\/script>');</script>
 <script src="assets/js/core.js"></script>
-<script src="assets/js/data.js"></script>
+<script>/* เนื้อหาบทเรียนใช้เฉพาะโหมดทดลอง (ไม่มี API_URL) */if (!(window.ROCK_CONFIG && window.ROCK_CONFIG.API_URL)) document.write('<script src="assets/js/data.js"><\/script><script src="assets/mineral/data.js"><\/script>');</script>
+<script src="assets/js/courses.js"></script>
 <script src="assets/js/api.js"></script>
-<script src="assets/js/admin.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/portal.js"></script>
 </body>
 </html>

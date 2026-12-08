@@ -171,12 +171,10 @@
     if (/^admin/.test(r)) return 'admin';
     return 'lessons';
   }
-  function courseSwitch() {
-    return '<span class="cswitch" role="group" aria-label="เลือกบทเรียน"><a href="index.html#/">' + ic('mountain') + '<span class="lg">ทรัพยากร</span>หิน</a><a href="mineral.html#/" aria-current="page">' + ic('gem') + 'แร่</a></span>';
-  }
+
   function topbar(r) {
     var cur = navCurrent(r);
-    var links = [['home', '', 'หน้าแรก'], ['lessons', 'lessons', 'บทเรียน'], ['lab', 'lab', 'ห้องทดลอง'], ['3d', '3d', 'แร่ 3 มิติ'], ['results', 'results', 'ผลการเรียน']];
+    var links = [['home', '', 'ภาพรวม'], ['lessons', 'lessons', 'บทเรียน'], ['lab', 'lab', 'ห้องทดลอง'], ['3d', '3d', 'แร่ 3 มิติ'], ['results', 'results', 'ผลการเรียน']];
     if (isTeacher()) links.push(['admin', 'admin', 'จัดการ']);
     var nav = links.map(function (l) {
       return '<a href="#/' + l[1] + '"' + (cur === l[0] ? ' aria-current="page"' : '') + '>' + l[2] + '</a>';
@@ -189,14 +187,14 @@
       acct = '<div class="acct"><button type="button" data-act="acct" aria-expanded="false" aria-haspopup="true">' + ic('user') + '<span class="lbl">' + label + '</span>' + ic('chevdown') + '</button>' +
         '<div class="menu" hidden><div class="who"><b>' + esc(S.user.name || S.user.id) + '</b><span>' + (isTeacher() ? 'ครูผู้สอน' : 'เลขประจำตัว ' + esc(S.user.id) + (S.user.room ? ' · ม.' + esc(S.user.room) : '') + (S.user.no ? ' เลขที่ ' + esc(S.user.no) : '')) + '</span></div>' +
         '<a href="#/account">' + ic('user') + 'บัญชีผู้เรียน</a>' +
-        (isTeacher() ? '<a href="#/admin">' + ic('gear') + 'จัดการบทเรียนแร่</a><a href="index.html#/admin">' + ic('gear') + 'จัดการบทเรียนหิน</a>' : '<a href="#/results">' + ic('chart') + 'ผลการเรียน</a>') +
+        (isTeacher() ? '<a href="#/admin">' + ic('gear') + 'จัดการบทเรียนแร่</a><a href="rock.html#/admin">' + ic('gear') + 'จัดการบทเรียนหิน</a>' : '<a href="#/results">' + ic('chart') + 'ผลการเรียน</a>') +
         '<button type="button" data-act="logout">' + ic('logout') + 'ออกจากระบบ</button></div></div>';
     }
     var demo = API.remote ? '' : '<div class="demobar"><div class="in gutter"><span><b>โหมดทดลอง</b> ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น · <span class="why">' + esc(API.configProblem) + '</span></span>' +
       '<span>บัญชีครู <code>teacher</code> รหัส <code>teacher1234</code></span><span>รหัสชั้นเรียน <code>' + esc(API.demoClassCode() || 'ไม่ต้องใช้') + '</code></span>' +
       '<button type="button" data-act="resetdemo">ล้างข้อมูลทดลอง</button></div></div>';
-    return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="#/" aria-label="ROCK EXPLORER บทเรียนเรื่องแร่ หน้าแรก">' + LOGO +
-      '<span><b>ROCK EXPLORER</b><small>บทเรียนออนไลน์ เรื่องแร่</small></span></a>' + courseSwitch() +
+    return '<header class="topbar" id="topbar"><div class="in gutter"><a class="brand" href="index.html#/" aria-label="ROCK EXPLORER กลับไปเลือกหัวข้อเรียน">' + LOGO +
+      '<span><b>ROCK EXPLORER</b><small>บทเรียนออนไลน์ เรื่องแร่</small></span></a>' + '<a class="cback" href="index.html#/" title="กลับไปเลือกหัวข้อเรียน">' + ic('back') + '<span>หัวข้อเรียน<span class="lg">ทั้งหมด</span></span></a>' +
       '<button class="navtoggle" type="button" data-act="nav" aria-label="เปิดเมนู" aria-expanded="false">' + ic('menu') + '</button>' +
       '<nav class="mainnav" aria-label="เมนูหลัก">' + nav + '</nav>' + acct + '</div></header>' + demo;
   }
@@ -266,21 +264,10 @@
         var l = L[k];
         return '<a class="rockcard" href="#/lesson/' + k + '/t1"><span class="img" style="' + bg(l.cardImage) + '" role="img" aria-label="' + esc(l.th) + '"></span><span class="tx"><b>' + esc(l.th) + '</b><span>' + esc(l.en) + '</span><em>ดูบทเรียน ' + ic('arrow') + '</em></span></a>';
       }).join('') + '</div></section>';
-    var courses = '<section class="section gutter"><h2>บทเรียนในระบบ ROCK EXPLORER</h2><p class="muted" style="margin-top:-6px">ใช้บัญชีเดียวกัน เข้าเรียนได้ทุกบทเรียน ความก้าวหน้าและคะแนนของแต่ละบทเรียนแยกกัน</p><div class="coursecards">' +
-      courseCard('index.html#/', 'assets/img/hero-rocks.jpg', 'ทรัพยากรหิน', 'หินอัคนี หินตะกอน หินแปร · สำรวจหิน 3 มิติและ AR', S.other, false) +
-      courseCard('#/', 'assets/mineral/img/hero-minerals.webp', 'แร่', 'นิยาม โครงสร้างผลึก สมบัติของแร่ และแร่เศรษฐกิจ · ห้องทดลองเสมือน', S.me, true) + '</div></section>';
     var foot = '<footer class="foot gutter"><span>' + esc(st.schoolName) + (st.contact ? ' · ' + esc(st.contact) : '') + '</span><span>โมเดลแร่ 3 มิติสแกนจากตัวอย่างจริง แสดงเครดิตผู้สแกนในห้องแร่ 3 มิติ</span></footer>';
-    if (isStudent() && !S.other) loadOther();
-    return hero + path + cards + courses + foot;
+    return hero + path + cards + foot;
   }
-  function courseCard(href, img, title, text, me, cur) {
-    var prog = isStudent() && me && me.steps ? '<span class="cprog"><i style="width:' + Math.round(me.steps.count / 6 * 100) + '%"></i></span><small>' + me.steps.count + '/6 ขั้นตอน</small>' : '';
-    return '<a class="card coursecard' + (cur ? ' cur' : '') + '" href="' + href + '"><span class="img" style="' + bg(img) + '"></span><span class="tx"><b>' + esc(title) + (cur ? ' <span class="tag ok">กำลังเรียน</span>' : '') + '</b><span>' + esc(text) + '</span>' + prog + '</span>' + ic('arrow') + '</a>';
-  }
-  function loadOther() {
-    S.other = { loading: true };
-    API.call('me', {}, { course: 'rock' }).then(function (d) { S.other = d && !('labTested' in d) ? d : { failed: true }; if (!route()) render(); }, function () { S.other = { failed: true }; });
-  }
+
 
   /* =====================================================================
      เข้าสู่ระบบ / ลงทะเบียน (บัญชีเดียวกับบทเรียนหิน)
@@ -1038,6 +1025,7 @@
     document.title = titleFor(parts[0]);
     if (after) after();
     if (isStudent() && /^(pretest|lessons|lesson|lab|3d|worksheet|posttest|results|survey)/.test(r)) rememberRoute(r);
+    if (isStudent() && r) { try { localStorage.setItem('rockexplorer.lastCourse', 'mineral'); } catch (e) { /* ข้าม */ } }
   }
   var routeTimer;
   function rememberRoute(r) {
@@ -1169,7 +1157,7 @@
     loadContent().then(loadMe).then(function () {
       render();
     }, function (e) {
-      $('#app').innerHTML = '<div class="auth gutter"><div class="card pad" style="display:grid;gap:12px"><h1>เปิดบทเรียนไม่สำเร็จ</h1><p>' + esc(e.message) + '</p><p class="muted">ถ้าเพิ่งเพิ่มบทเรียนเรื่องแร่ ครูต้องอัปเดตโค้ด Apps Script ให้เป็นเวอร์ชันที่รองรับบทเรียนแร่ก่อน</p><div class="actions" style="justify-content:flex-start"><button class="btn" type="button" onclick="location.reload()">ลองอีกครั้ง</button><a class="btn ghost" href="index.html">ไปบทเรียนทรัพยากรหิน</a></div></div></div>';
+      $('#app').innerHTML = '<div class="auth gutter"><div class="card pad" style="display:grid;gap:12px"><h1>เปิดบทเรียนไม่สำเร็จ</h1><p>' + esc(e.message) + '</p><p class="muted">ถ้าเพิ่งเพิ่มบทเรียนเรื่องแร่ ครูต้องอัปเดตโค้ด Apps Script ให้เป็นเวอร์ชันที่รองรับบทเรียนแร่ก่อน</p><div class="actions" style="justify-content:flex-start"><button class="btn" type="button" onclick="location.reload()">ลองอีกครั้ง</button><a class="btn ghost" href="index.html">กลับไปเลือกหัวข้อเรียน</a></div></div></div>';
     });
   }
   window.MineralApp = { go: go, render: render, toast: toast };

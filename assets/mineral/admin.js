@@ -115,7 +115,7 @@ window.MineralAdmin = (function () {
         '<td><button class="btn ghost sm" type="button" data-x="student" data-id="' + esc(s.id) + '">ดูรายละเอียด</button></td></tr>';
     }).join('');
     return '<div class="toolbar"><label class="sr" for="f-q">ค้นหา</label><input class="field" id="f-q" data-f="q" placeholder="ค้นหาชื่อหรือเลขประจำตัว" value="' + esc(filter.q) + '" style="max-width:300px">' + roomSelect() + '<span class="grow"></span>' + exportButtons() + '</div>' +
-      '<p class="muted">นักเรียน ' + st.length + ' คน · ใช้บัญชีเดียวกับบทเรียนทรัพยากรหิน รหัสชั้นเรียนตั้งได้ที่<a href="index.html#/admin/settings">หน้าจัดการบทเรียนหิน</a> · คะแนนในหน้านี้เป็นของบทเรียนเรื่องแร่</p>' +
+      '<p class="muted">นักเรียน ' + st.length + ' คน · ใช้บัญชีเดียวกับบทเรียนทรัพยากรหิน รหัสชั้นเรียนตั้งได้ที่<a href="rock.html#/admin/settings">หน้าจัดการบทเรียนหิน</a> · คะแนนในหน้านี้เป็นของบทเรียนเรื่องแร่</p>' +
       '<div class="tblwrap"><table class="atable"><thead><tr><th>ห้อง</th><th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ–นามสกุล</th><th>ความก้าวหน้า</th><th>ก่อนเรียน</th><th>หลังเรียน</th><th>ใบงาน</th><th>แบบสอบถาม</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="11" class="muted" style="text-align:center;padding:30px">ยังไม่มีนักเรียนลงทะเบียน</td></tr>') + '</tbody></table></div>';
   }
@@ -325,7 +325,7 @@ window.MineralAdmin = (function () {
   function vSettings() {
     startEdit('settings');
     return '<div class="ed"><fieldset><legend>ทั่วไป</legend>' + inp('schoolName', 'ชื่อโรงเรียน', 'text') + inp('subject', 'รายวิชา/ระดับชั้น (แสดงบนหน้าแรก)', 'text') + inp('contact', 'ข้อมูลติดต่อครู (แสดงท้ายหน้าแรก)', 'text') + '</fieldset>' +
-      '<fieldset><legend>การเรียน</legend><p class="muted" style="font-size:.92rem;margin:0">รหัสชั้นเรียนสำหรับลงทะเบียนตั้งที่<a href="index.html#/admin/settings">หน้าจัดการบทเรียนหิน</a> ใช้ร่วมกันทุกบทเรียน</p>' +
+      '<fieldset><legend>การเรียน</legend><p class="muted" style="font-size:.92rem;margin:0">รหัสชั้นเรียนสำหรับลงทะเบียนตั้งที่<a href="rock.html#/admin/settings">หน้าจัดการบทเรียนหิน</a> ใช้ร่วมกันทุกบทเรียน</p>' +
       inp('requireSequence', 'บังคับเรียนตามลำดับ (ทำแบบทดสอบก่อนเรียนก่อนเข้าบทเรียน · ส่งใบงานก่อนสอบหลังเรียน · สอบหลังเรียนก่อนตอบแบบสอบถาม)', 'check') +
       '<div class="grid2">' + inp('passPercent', 'เกณฑ์ผ่านแบบทดสอบหลังเรียน (ร้อยละ)', 'number') + inp('postMaxAttempts', 'จำนวนครั้งที่สอบหลังเรียนได้', 'number') + inp('maxUploadMB', 'ขนาดไฟล์แนบสูงสุด (MB)', 'number') + inp('labMin', 'จำนวนแร่ที่ต้องทดสอบในห้องทดลอง (ชนิดละอย่างน้อย 3 สมบัติ)', 'number') + '</div>' +
       inp('arNote', 'ข้อความในห้องแร่ 3 มิติ', 'text') + '</fieldset><fieldset><legend>การแสดงเฉลยและคำอธิบายหลังสอบ</legend>' + inp('reviewMode', 'นักเรียนดูเฉลยและคำอธิบายแบบทดสอบหลังเรียน (บทเรียนเรื่องแร่)', 'select', { options: [['always', 'เปิด: แสดงทันทีหลังส่งคำตอบ'], ['after', 'เปิดเมื่อผ่านเกณฑ์ หรือใช้สิทธิ์สอบหลังเรียนครบแล้ว'], ['off', 'ปิด: แสดงเฉพาะคะแนนและหัวข้อที่ควรทบทวน']] }) + '<p class="muted" style="font-size:.92rem;margin:0">ตั้งค่าแยกกันระหว่างบทเรียนหินและบทเรียนแร่ · ระบบหลังบ้านไม่ส่งเฉลยให้นักเรียนเมื่อปิดไว้ · แบบ “เปิดเมื่อผ่านเกณฑ์” ช่วยกันการจำเฉลยไปสอบซ้ำ · ครูยังส่งออกคำตอบรายข้อของนักเรียนได้ตามปกติ (ปุ่ม “คำตอบรายข้อ .csv”)</p>' + '</fieldset></div>' + saveBar('settings', 'การตั้งค่า') +

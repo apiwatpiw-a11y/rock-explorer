@@ -297,6 +297,7 @@ var RockCore = (function () {
     function attemptSummary(a, withAnswers) {
       if (!a) return null;
       var o = { n: Number(a.n), score: Number(a.score), total: Number(a.total), percent: Number(a.percent), byTopic: a.byTopic, submittedAt: a.submittedAt };
+      o.passed = o.percent >= Number(settings().passPercent || 0);
       if (withAnswers) o.answers = a.answers;
       return o;
     }
