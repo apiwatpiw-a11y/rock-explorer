@@ -145,7 +145,18 @@ var RockAPI = (function () {
       });
     }
     if (action === 'saveProgress' && payload && Object.keys(payload).length === 1 && payload.route) return queueRoute(payload.route, course);
+    if (action === 'publicContent') return send(action, Object.assign({}, payload, { lite: 1 }), token, course, 0).then(function (d) { return fillDefaults(d, course); });
     return send(action, payload, token, course, 0);
+  }
+  /* เซิร์ฟเวอร์รุ่นใหม่ส่งเฉพาะเนื้อหาที่ครูแก้ไข ส่วนที่ไม่ได้แก้ใช้ไฟล์เนื้อหาบนเว็บไซต์ (โหลดจาก GitHub ไม่ต้องเข้าคิว) */
+  function fillDefaults(d, course) {
+    if (!d || !d.lite) return d;
+    var D = course === 'mineral' ? window.MINERAL_DEFAULT_CONTENT : window.ROCK_DEFAULT_CONTENT;
+    if (!D) return d;
+    ['lessons', 'worksheet', 'survey', course === 'mineral' ? 'minerals' : 'rocks'].forEach(function (k) {
+      if (d[k] === undefined && D[k] !== undefined) d[k] = JSON.parse(JSON.stringify(D[k]));
+    });
+    return d;
   }
 
   /* ---------- รับมือผู้ใช้พร้อมกันจำนวนมาก ----------

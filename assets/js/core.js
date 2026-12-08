@@ -372,8 +372,10 @@ var RockCore = (function () {
 
     H.ping = function () { return { ok: true, time: iso(env.now()) }; };
 
-    H.publicContent = function () {
-      var st = settings();
+    /* p.lite = เว็บไซต์มีเนื้อหาเริ่มต้นอยู่แล้ว ส่งเฉพาะส่วนที่ครูแก้ไข (ลดงานของเซิร์ฟเวอร์ทุกครั้งที่เปิดหน้า) */
+    function savedContent(key) { var r = get('content', key); return !!(r && r.value != null && r.value !== ''); }
+    H.publicContent = function (p) {
+      var st = settings(), lite = !!(p && p.lite);
       var code = account ? account.settings().classCode : st.classCode;
       var out = {
         settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!code, arNote: st.arNote, contact: st.contact, maxUploadMB: st.maxUploadMB, reviewMode: reviewMode() },
@@ -383,6 +385,10 @@ var RockCore = (function () {
       out[CO.specimenKey] = content(CO.specimenKey);
       if (CO.id === 'mineral') out.settings.labMin = labMin();
       else delete out.settings.maxUploadMB;
+      if (lite) {
+        out.lite = true;
+        ['lessons', 'worksheet', 'survey', CO.specimenKey].forEach(function (k) { if (!savedContent(k)) delete out[k]; });
+      }
       return out;
     };
 
@@ -401,7 +407,8 @@ var RockCore = (function () {
       return newSession(u);
     };
 
-    H.logout = function (p, token) { if (token && get('sessions', token)) del('sessions', token); return true; };
+    /* ออกจากระบบ: ทำให้รหัสเข้าใช้หมดอายุแทนการลบแถว (การลบแถวใน Sheets ช้าและต้องเลื่อนแถวอื่น) */
+    H.logout = function (p, token) { var s = token && get('sessions', token); if (s && Number(s.expires) > 0) { s.expires = 0; put('sessions', s); } return true; };
 
     H.me = function (p, token) {
       var u = auth(token);
