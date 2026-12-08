@@ -433,7 +433,7 @@
     var left = T.maxAttempts - T.attempts;
     return '<div class="card donebox"><span class="tag ' + (passed ? 'ok' : 'wait') + '">' + (passed ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่านเกณฑ์') + '</span><h2>ส่งแบบทดสอบหลังเรียนแล้ว</h2>' +
       '<div class="scorebig">' + a.score + '/' + a.total + '</div><p>ร้อยละ ' + a.percent + ' · เกณฑ์ผ่านร้อยละ ' + C().settings.passPercent + '</p>' +
-      '<div class="actions" style="justify-content:flex-start"><a class="btn lg" href="#/results">ดูผลและเฉลย ' + ic('arrow') + '</a>' +
+      '<div class="actions" style="justify-content:flex-start"><a class="btn lg" href="#/results">' + (S.me && S.me.reviewOpen === false ? 'ดูผลการทดสอบ' : 'ดูผลและเฉลย') + ' ' + ic('arrow') + '</a>' +
       (left > 0 && T.canSubmit ? '<button class="btn ghost lg" type="button" data-act="retake">ทำแบบทดสอบอีกครั้ง (เหลือ ' + left + ' ครั้ง)</button>' : '') + '</div></div>';
   }
   var draftTimer;
@@ -855,6 +855,7 @@
     var acc;
     if (!R) acc = '<div class="loading" style="min-height:160px"><div class="spin"></div></div>';
     else if (R.error) acc = '<p class="err">' + esc(R.error) + '</p>';
+    else if (R.hidden) acc = '<div class="revhidden">' + ic('lock') + '<p>' + esc(R.reason || 'ครูปิดการแสดงเฉลยและคำอธิบายไว้') + '</p></div>';
     else {
       var items = R.items.slice().map(function (it, i) { it.no = i + 1; return it; });
       var wrong = items.filter(function (it) { return it.chosen !== it.answer; });
@@ -874,7 +875,7 @@
     var rgrid = '<div class="rgrid"><section class="card pad" style="display:grid;gap:14px"><h2 style="font-size:1.6rem;font-weight:800">ทบทวนคำตอบพร้อมคำอธิบาย</h2>' + acc + '</section>' +
       '<section class="card pad" style="display:grid;gap:14px"><h2 style="font-size:1.6rem;font-weight:800">กลับไปทบทวน</h2><div class="revlist">' + revs + '</div>' +
       (!passed && left > 0 ? '<button class="btn ghost" type="button" data-act="retake2">ทำแบบทดสอบหลังเรียนอีกครั้ง (เหลือ ' + left + ' ครั้ง)</button>' : '') + '</section></div>';
-    var foot = '<div class="pnav"><button class="btn ghost lg" type="button" data-act="showall">' + (S.showAll ? 'ดูเฉพาะข้อที่ควรทบทวน' : 'ดูคำตอบทุกข้อ') + '</button>' +
+    var foot = '<div class="pnav">' + (R && !R.hidden && !R.error ? '<button class="btn ghost lg" type="button" data-act="showall">' + (S.showAll ? 'ดูเฉพาะข้อที่ควรทบทวน' : 'ดูคำตอบทุกข้อ') + '</button>' : '<span></span>') +
       (stepDone('survey') ? '<a class="btn lg" href="#/survey">ดูสถานะการเรียน ' + ic('chevright') + '</a>' : '<a class="btn lg" href="#/survey">ทำแบบสอบถามความพึงพอใจ ' + ic('chevright') + '</a>') + '</div>';
     return shell('posttest', head + banner + stats + rgrid + foot);
   }

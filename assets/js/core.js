@@ -139,6 +139,19 @@ var RockCore = (function () {
       for (var k in d) if (s[k] === undefined) s[k] = d[k];
       return s;
     }
+    /* การแสดงเฉลยและคำอธิบายหลังสอบ (ครูตั้งค่าแยกแต่ละบทเรียน)
+       always = แสดงทันทีหลังส่ง · after = แสดงเมื่อผ่านเกณฑ์หรือใช้สิทธิ์สอบหลังเรียนครบ · off = ปิด */
+    var REVIEW_MODES = ['always', 'after', 'off'];
+    function reviewMode() { var m = settings().reviewMode; return REVIEW_MODES.indexOf(m) >= 0 ? m : 'always'; }
+    function reviewStatus(uid) {
+      var m = reviewMode();
+      if (m === 'always') return { open: true, mode: m };
+      if (m === 'off') return { open: false, mode: m, reason: 'ครูปิดการแสดงเฉลยและคำอธิบายไว้ ดูคะแนนรวมและหัวข้อที่ควรทบทวนได้ตามปกติ' };
+      var st = settings(), posts = attemptsOf(uid, 'post'), last = posts[posts.length - 1];
+      var passed = !!last && Number(last.percent) >= Number(st.passPercent || 0);
+      var used = posts.length >= (Number(st.postMaxAttempts) || 1);
+      return passed || used ? { open: true, mode: m } : { open: false, mode: m, reason: 'เฉลยและคำอธิบายจะเปิดให้ดูเมื่อผ่านเกณฑ์ หรือใช้สิทธิ์ทำแบบทดสอบหลังเรียนครบแล้ว' };
+    }
     function questions(kind) {
       var q = content(kind === 'post' ? 'posttest' : 'pretest');
       return (q && q.questions) || [];
@@ -309,6 +322,7 @@ var RockCore = (function () {
         post: attemptSummary(posts.length ? posts[posts.length - 1] : null),
         postAttempts: posts.length,
         postMaxAttempts: Number(st.postMaxAttempts) || 1,
+        reviewOpen: reviewStatus(u.id).open,
         worksheet: worksheetSummary(get('worksheets', u.id), true),
         survey: get('surveys', u.id) ? { submittedAt: get('surveys', u.id).submittedAt } : null
       };
@@ -361,7 +375,7 @@ var RockCore = (function () {
       var st = settings();
       var code = account ? account.settings().classCode : st.classCode;
       var out = {
-        settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!code, arNote: st.arNote, contact: st.contact, maxUploadMB: st.maxUploadMB },
+        settings: { schoolName: st.schoolName, subject: st.subject, passPercent: st.passPercent, requireSequence: st.requireSequence, postMaxAttempts: st.postMaxAttempts, needClassCode: !!code, arNote: st.arNote, contact: st.contact, maxUploadMB: st.maxUploadMB, reviewMode: reviewMode() },
         lessons: content('lessons'), worksheet: content('worksheet'), survey: content('survey'),
         counts: { pre: questions('pre').length + practicalCount('pre'), post: questions('post').length + practicalCount('post'), prePractical: practicalCount('pre'), postPractical: practicalCount('post') }
       };
@@ -506,6 +520,8 @@ var RockCore = (function () {
       var a = lastAttempt(u.id, kind);
       if (!a) fail('ยังไม่ได้ส่งแบบทดสอบ');
       if (kind === 'pre' && !lastAttempt(u.id, 'post')) fail('ดูเฉลยแบบทดสอบก่อนเรียนได้หลังทำแบบทดสอบหลังเรียน');
+      var rs = reviewStatus(u.id);
+      if (!rs.open) return { attempt: attemptSummary(a), items: [], hidden: true, mode: rs.mode, reason: rs.reason };
       var qs = questions(kind), m = rockMap();
       var items = qs.map(function (q, i) {
         return { id: q.id, topic: q.topic, q: q.q, choices: q.choices, answer: Number(q.answer), chosen: a.answers ? Number(a.answers[i]) : null, explain: q.explain || '', review: q.review || '' };
@@ -642,6 +658,7 @@ var RockCore = (function () {
         if (!(pc >= 0 && pc <= LAB_MAX) || Math.floor(pc) !== pc) fail('จำนวนข้อ' + CO.noun + 'ปริศนาต้องเป็นจำนวนเต็ม 0–' + LAB_MAX);
         p.value.practical = pc;
       }
+      if (p.key === 'settings' && p.value.reviewMode != null && REVIEW_MODES.indexOf(p.value.reviewMode) < 0) fail('ค่าการแสดงเฉลยไม่ถูกต้อง');
       put('content', { key: p.key, value: p.value, updatedAt: iso(env.now()) });
       return content(p.key);
     };

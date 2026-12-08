@@ -716,3 +716,6 @@ select.field { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg
 @media (max-width: 860px) { .cswitch a { height: 34px; padding: 0 10px; } .cswitch a .ic { display: none; } }
 @media (max-width: 640px) { .coursecard { grid-template-columns: 96px minmax(0, 1fr); padding: 10px; } .coursecard .img { height: 80px; } .coursecard > .ic { display: none; } .coursecard b { font-size: 1.12rem; } }
 @media (max-width: 400px) { .cswitch a { padding: 0 8px; font-size: .85rem; } }
+.revhidden { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--teal-50); color: var(--ink); }
+.revhidden .ic { flex: none; width: 24px; height: 24px; color: var(--teal); margin-top: 2px; }
+.revhidden p { margin: 0; }
