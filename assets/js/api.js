@@ -144,18 +144,61 @@ var RockAPI = (function () {
         }, 60);
       });
     }
+    if (action === 'saveProgress' && payload && Object.keys(payload).length === 1 && payload.route) return queueRoute(payload.route, course);
+    return send(action, payload, token, course, 0);
+  }
+
+  /* ---------- รับมือผู้ใช้พร้อมกันจำนวนมาก ----------
+     Apps Script ให้คำสั่งที่บันทึกข้อมูลทำงานทีละคำสั่ง ถ้ารอคิวนานเกินไปจะตอบว่า "มีผู้ใช้งานพร้อมกันจำนวนมาก"
+     คำสั่งนั้นยังไม่ได้ทำงาน จึงส่งซ้ำได้อย่างปลอดภัย ระบบจะรอแบบสุ่มเวลาแล้วส่งใหม่เองโดยผู้เรียนไม่ต้องกดซ้ำ */
+  var SAFE = { ping: 1, publicContent: 1, me: 1, getTest: 1, review: 1, adminData: 1, adminContent: 1, saveProgress: 1, login: 1, logout: 1 };
+  var WAIT = [1500, 3000, 5000, 8000, 12000, 16000];
+  function busyMsg(m) { return /พร้อมกันจำนวนมาก|simultaneous|too many times|Rate Limit|rate limit|429|503/i.test(m || ''); }
+  function retryable(action, kind, msg) {
+    if (kind === 'busy') return true;
+    if (!SAFE[action]) return false;
+    return kind === 'net' || /timed out|หมดเวลา|ไม่พร้อมใช้งาน|unavailable|Service error|Exception: Service/i.test(msg || '');
+  }
+  function send(action, payload, token, course, n) {
+    var again = function (kind, msg) {
+      if (n >= WAIT.length || !retryable(action, kind, msg)) return null;
+      try { window.dispatchEvent(new CustomEvent('rockapi:retry', { detail: { action: action, attempt: n + 1 } })); } catch (e) { /* ข้าม */ }
+      var ms = WAIT[n] * (0.6 + Math.random() * 0.8);
+      return new Promise(function (r) { setTimeout(r, ms); }).then(function () { return send(action, payload, token, course, n + 1); });
+    };
     return fetch(cfg.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(course === 'rock' ? { action: action, payload: payload || {}, token: token || '' } : { action: action, payload: payload || {}, token: token || '', course: course })
     }).then(function (res) {
-      if (!res.ok) throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (' + res.status + ')');
-      return res.json();
+      if (!res.ok) { var e = new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (' + res.status + ')'); e.kind = res.status === 429 || res.status === 503 ? 'busy' : 'http'; throw e; }
+      return res.json().catch(function () { var e = new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ'); e.kind = 'net'; throw e; });
     }, function () {
-      throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+      var e = new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'); e.kind = 'net'; throw e;
     }).then(function (r) {
-      if (!r || !r.ok) throw new Error((r && r.error) || 'เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ');
+      if (!r || !r.ok) { var msg = (r && r.error) || 'เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ', e = new Error(msg); e.kind = busyMsg(msg) ? 'busy' : 'app'; throw e; }
       return r.data;
+    }).catch(function (e) {
+      var p = again(e.kind, e.message);
+      if (p) return p;
+      if (e.kind === 'busy') e.message = 'ขณะนี้มีผู้เรียนส่งข้อมูลพร้อมกันจำนวนมาก ระบบลองส่งให้หลายครั้งแล้วยังไม่สำเร็จ กรุณารอสักครู่แล้วกดอีกครั้ง';
+      throw e;
+    });
+  }
+
+  /* การจำหน้าล่าสุด (ใช้กับปุ่ม "เรียนต่อ") ไม่จำเป็นต้องบันทึกทุกครั้งที่เปลี่ยนหน้า
+     รวบเป็นครั้งเดียวเมื่อผู้เรียนอยู่หน้าเดิมนานพอ ลดจำนวนคำสั่งบันทึกที่ต้องเข้าคิว */
+  var routeQ = {};
+  function queueRoute(r, course) {
+    var q = routeQ[course] || (routeQ[course] = { wait: [] });
+    q.route = r;
+    clearTimeout(q.timer);
+    return new Promise(function (resolve, reject) {
+      q.wait.push([resolve, reject]);
+      q.timer = setTimeout(function () {
+        var w = q.wait; q.wait = [];
+        send('saveProgress', { route: q.route }, session && session.token, course, 0).then(function (d) { w.forEach(function (x) { x[0](d); }); }, function (e) { w.forEach(function (x) { x[1](e); }); });
+      }, 20000);
     });
   }
 
